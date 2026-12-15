@@ -1,7 +1,21 @@
-import React, { useContext, useState } from 'react'
+import { useContext, useState } from 'react'
 import {assets} from '../assets/assets'
 import { Link, NavLink } from 'react-router-dom'
 import { ShopContext } from '../context/ShopContext'
+
+const navLinkClass = ({ isActive }) =>
+  `rounded-full px-4 py-2 transition-colors duration-200 ${
+    isActive
+      ? 'bg-black text-white'
+      : 'text-gray-600 hover:bg-white hover:text-black'
+  }`
+
+const mobileNavLinkClass = ({ isActive }) =>
+  `mx-4 rounded-lg px-4 py-3 transition-colors duration-200 ${
+    isActive
+      ? 'bg-black text-white'
+      : 'text-gray-700 hover:bg-gray-100 hover:text-black'
+  }`
 
 const Navbar = () => {
   const [visible,setVisible]=useState()
@@ -18,24 +32,20 @@ const Navbar = () => {
   }
 
   return (
-    <div className='flex items-center justify-between py-5 font-medium'>
+    <div className='relative z-50 flex items-center justify-between py-5 font-medium'>
       <Link to= '/'><img src={assets.logo} className='w-36' alt=''/></Link>
-      <ul className='hidden sm:flex gap-5 text-sm text-gray-700 '>
-        <NavLink to='/' className='flex flex-col items-center gap-1'>
+      <ul className='hidden sm:flex items-center gap-1 rounded-full bg-gray-100 p-1 text-sm'>
+        <NavLink to='/' className={navLinkClass}>
           <p>HOME</p>
-          <hr className='w-2/4 border-none h-[1.5px] bg-gray-700 hidden'/>
         </NavLink>
-         <NavLink to='/collection'className='flex flex-col items-center gap-1'>
+         <NavLink to='/collection' className={navLinkClass}>
           <p>COLLECTION</p>
-          <hr className='w-2/4 border-none h-[1.5px] bg-gray-700 hidden'/>
         </NavLink>
-         <NavLink to='/about'className='flex flex-col items-center gap-1'>
+         <NavLink to='/about' className={navLinkClass}>
           <p>ABOUT</p>
-          <hr className='w-2/4 border-none h-[1.5px] bg-gray-700 hidden'/>
         </NavLink>
-         <NavLink to='/contact'className='flex flex-col items-center gap-1'>
+         <NavLink to='/contact' className={navLinkClass}>
           <p>CONTACT</p>
-          <hr className='w-2/4 border-none h-[1.5px] bg-gray-700 hidden'/>
         </NavLink>
 
       </ul>
@@ -70,10 +80,10 @@ const Navbar = () => {
           <p>&larr;</p>
           <p>Back</p>
         </div>
-        <NavLink onClick={()=> setVisible(false)} className='block py-2 pl-6 border w-full' to='/'>HOME</NavLink>
-        <NavLink onClick={()=> setVisible(false)} className='block py-2 pl-6 border w-full' to='/collection'>COLLECTION</NavLink>
-        <NavLink onClick={()=> setVisible(false)} className='block py-2 pl-6 border w-full' to='/about'>ABOUT</NavLink>
-        <NavLink onClick={()=> setVisible(false)} className='block py-2 pl-6 border w-full' to='/contact'>CONTACT</NavLink>
+        <NavLink onClick={() => setVisible(false)} className={mobileNavLinkClass} to='/'>HOME</NavLink>
+        <NavLink onClick={() => setVisible(false)} className={mobileNavLinkClass} to='/collection'>COLLECTION</NavLink>
+        <NavLink onClick={() => setVisible(false)} className={mobileNavLinkClass} to='/about'>ABOUT</NavLink>
+        <NavLink onClick={() => setVisible(false)} className={mobileNavLinkClass} to='/contact'>CONTACT</NavLink>
       </div>
 
       

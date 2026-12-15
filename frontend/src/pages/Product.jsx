@@ -100,8 +100,8 @@ const Product = () => {
           <p className='border px-5 py-3 text-sm'>Reviews (122)</p>
         </div>
         <div className='flex flex-col gap-4 border px-6 py-6 text-sm text-gray-500'>
-          <p>Lorem ipsum dolor sit amet consectetur adipisicing elit. Cupiditate eaque temporibus excepturi earum provident ullam odit, a vero nesciunt dolor quod culpa quos tenetur maiores corporis, obcaecati deleniti, asperiores necessitatibus?</p>
-          <p>Lorem, ipsum dolor sit amet consectetur adipisicing elit. Ut, doloremque ex fugit aut error maxime laborum quam. Magnam eaque, odio libero exercitationem doloribus officia atque saepe blanditiis vel, veniam debitis?</p>
+          <p>Review the product description and available sizes above to find the option that works for you.</p>
+          <p>Select a size before adding this item to your cart, or browse the related products below for more styles.</p>
         </div>
       </div>
 

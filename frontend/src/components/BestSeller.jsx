@@ -12,7 +12,7 @@ const BestSeller = () => {
       <div className='text-center text-3xl py-8'>
         <Title text1={'BEST'} text2={'SELLERS'} />
         <p className='w-3/4 m-auto text-xs sm:text-sm md:text-base text-gray-600'>
-        Lorem ipsum dolor sit amet consectetur adipisicing elit. Cum dolore eligendi aperiam ex? Quidem, voluptatibus aspernatur debitis eveniet voluptate, quod nesciunt placeat iusto enim saepe aut minima laboriosam, harum nihil.
+          Explore popular styles selected for our best-selling collection, and find a new favorite for your wardrobe.
         </p>
 
  

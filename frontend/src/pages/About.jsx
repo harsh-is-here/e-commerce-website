@@ -13,10 +13,10 @@ const About = () => {
       <div className='my-10 flex flex-col md:flex-row gap-16'>
         <img className='w-full md:max-w-112.5' src={assets.about_img} alt="" />
         <div className='flex flex-col justify-center gap-6 md:w-2/4 text-gray-600'>
-        <p>Lorem ipsum dolor sit amet consectetur adipisicing elit. A doloremque dolor magni dolore sunt labore facere sed, at magnam architecto omnis saepe animi autem tenetur aliquid nemo nostrum qui maxime!</p>
-        <p>Lorem ipsum dolor sit amet consectetur adipisicing elit. Iste quod nisi, veniam enim harum sit minus. Ipsa unde a illum aperiam enim veniam mollitia suscipit laborum ipsum commodi? Optio, labore.</p>
+        <p>Fitra brings a curated clothing collection together in one place, making it easy to browse styles for everyday wear.</p>
+        <p>Explore product photos, descriptions, and available sizes to find the pieces that suit your style.</p>
         <b className='text-gray-800'>Our Mission</b>
-        <p>Lorem ipsum dolor sit amet consectetur adipisicing elit. Nesciunt reiciendis consequuntur possimus provident maiores doloribus, porro id quam totam eveniet, quisquam, atque itaque eius suscipit praesentium velit quia ex quis.</p>
+        <p>Our mission is to make discovering and shopping for clothing straightforward, with useful product details and a smooth online experience.</p>
 
         </div>
 
@@ -29,17 +29,17 @@ const About = () => {
       <div className='flex flex-col md:flex-row text-sm mb-20'>
         <div className='border border-gray-300 px-10 md:px-16 py-8 sm:py-20 flex flex-col gap-5'>
           <b>Quality Assurance:</b>
-          <p className='text-gray-600'>Lorem ipsum dolor sit amet consectetur adipisicing elit. Exercitationem eos consectetur, esse, delectus magni inventore quam veniam repellat repellendus architecto aut adipisci nemo ut doloremque non. Optio molestiae labore quo?</p>
+          <p className='text-gray-600'>Review each item's photos, description, and available sizes to make an informed choice before ordering.</p>
 
         </div>
         <div className='border border-gray-300 px-10 md:px-16 py-8 sm:py-20 flex flex-col gap-5'>
           <b>Convenience:</b>
-          <p className='text-gray-600'>Lorem ipsum dolor sit amet consectetur adipisicing elit. Exercitationem eos consectetur, esse, delectus magni inventore quam veniam repellat repellendus architecto aut adipisci nemo ut doloremque non. Optio molestiae labore quo?</p>
+          <p className='text-gray-600'>Browse the collection, choose a size, and add your selections to the cart whenever you're ready.</p>
 
         </div>
         <div className='border border-gray-300 px-10 md:px-16 py-8 sm:py-20 flex flex-col gap-5'>
           <b>Exceptional Customer Service:</b>
-          <p className='text-gray-600'>Lorem ipsum dolor sit amet consectetur adipisicing elit. Exercitationem eos consectetur, esse, delectus magni inventore quam veniam repellat repellendus architecto aut adipisci nemo ut doloremque non. Optio molestiae labore quo?</p>
+          <p className='text-gray-600'>Have a question about an item or order? Visit our Contact page to get in touch with Fitra.</p>
 
         </div>
 

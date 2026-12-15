@@ -9,8 +9,7 @@ const Footer = () => {
         <div>
           <img src={assets.logo} className='mb-5 w-32' alt="" />
           <p className='w-full md:w-2/3 text-gray-600 '>
-            Lorem ipsum dolor sit amet consectetur adipisicing elit. Numquam officia voluptates, ex quae error quibusdam. Mollitia id assumenda similique rem asperiores pariatur. Dignissimos beatae quas enim doloribus inventore repellat exercitationem.
-
+            Explore Fitra's clothing collection, discover new arrivals and best sellers, and find product details to help choose your next look.
           </p>
 
         </div>
