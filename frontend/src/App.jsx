@@ -1,5 +1,4 @@
-import React from 'react'
-import { Routes,Route} from 'react-router-dom'
+import { Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
 import About from './pages/About'
 import Contact from './pages/Contact'
@@ -12,7 +11,8 @@ import Collection from './pages/Collection'
 import Login from './pages/login'
 import Footer from './components/Footer'
 import SearchBar from './components/SearchBar'
-import { ToastContainer, toast } from 'react-toastify';
+import ShoppingAssistant from './components/ShoppingAssistant'
+import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Verify from './pages/Verify'
 
@@ -35,6 +35,7 @@ const App = () => {
         <Route path='/verify' element={<Verify/>}/>  
       </Routes>
       <Footer/>
+      <ShoppingAssistant />
       
     </div>
   )
