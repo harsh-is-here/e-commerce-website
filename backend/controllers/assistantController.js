@@ -1,34 +1,158 @@
-import { GoogleGenAI } from '@google/genai'
+import Groq from 'groq-sdk'
 import productModel from '../models/product_model.js'
 
 const searchProductsTool = {
   type: 'function',
-  name: 'search_products',
-  description: 'Search the real product catalog for items matching the customer request.',
-  parameters: {
-    type: 'object',
-    properties: {
-      keywords: {
-        type: 'array',
-        items: { type: 'string' },
-        description: 'Product names, colors, styles, or other search terms.',
+  function: {
+    name: 'search_products',
+    description: 'Search the real product catalog for items matching the customer request.',
+    parameters: {
+      type: 'object',
+      properties: {
+        keywords: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Short product names, styles, or interchangeable synonyms and spelling variants to search for.',
+        },
+        category: { type: 'string', description: 'Product category, if specified.' },
+        subCategory: { type: 'string', description: 'Product subcategory, if specified.' },
+        minPrice: { type: 'number', description: 'Minimum price, if specified.' },
+        maxPrice: { type: 'number', description: 'Maximum price, if specified.' },
+        minPriceExclusive: {
+          type: 'boolean',
+          description: 'Whether the minimum price must be strictly exceeded.',
+        },
+        maxPriceExclusive: {
+          type: 'boolean',
+          description: 'Whether the maximum price must be strictly lower.',
+        },
+        size: { type: 'string', description: 'Requested size, if specified.' },
+        latest: { type: 'boolean', description: 'Whether the customer asked for new or latest arrivals.' },
       },
-      category: { type: 'string', description: 'Product category, if specified.' },
-      subCategory: { type: 'string', description: 'Product subcategory, if specified.' },
-      maxPrice: { type: 'number', description: 'Maximum price, if specified.' },
-      size: { type: 'string', description: 'Requested size, if specified.' },
-      latest: { type: 'boolean', description: 'Whether the customer asked for new or latest arrivals.' },
+      required: ['keywords'],
     },
-    required: ['keywords'],
   },
 }
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const exactMatchPattern = (value) => new RegExp(`^${escapeRegex(value)}$`, 'i')
+const productSearchFields = ['name', 'description', 'category', 'subCategory']
+const nonProductSearchTerms = new Set([
+  'something',
+  'anything',
+  'product',
+  'products',
+  'item',
+  'items',
+  'clothing',
+  'clothes',
+  'wear',
+  'price',
+  'cost',
+  'expensive',
+  'cheap',
+  'budget',
+  'under',
+  'over',
+  'above',
+  'below',
+  'more',
+  'less',
+  'than',
+  'then',
+  'minimum',
+  'maximum',
+  'between',
+  'from',
+])
+
+const createKeywordPattern = (keyword) => {
+  let tokens = keyword.match(/[\p{L}\p{N}]+/gu) || []
+  if (!tokens.length) return null
+  if (tokens.length === 1 && /^tshirts?$/i.test(tokens[0])) tokens = ['t', 'shirt']
+
+  const lastToken = tokens.at(-1)
+  const singularLastToken = lastToken.endsWith('ies')
+    ? `${lastToken.slice(0, -3)}y`
+    : /(?:sses|shes|ches|xes|zes)$/i.test(lastToken)
+      ? lastToken.slice(0, -2)
+      : lastToken.length > 3 && lastToken.endsWith('s') && !lastToken.endsWith('ss')
+        ? lastToken.slice(0, -1)
+        : lastToken
+  const pluralLastToken = /(?:s|x|z|ch|sh)$/i.test(singularLastToken)
+    ? `${singularLastToken}es`
+    : `${singularLastToken}s`
+  const lastTokenVariants = [...new Set([lastToken, singularLastToken, pluralLastToken])]
+  const patterns = lastTokenVariants.map((variant) =>
+    [...tokens.slice(0, -1), variant].map(escapeRegex).join('[\\s-]*')
+  )
+
+  return new RegExp(`(?:${patterns.join('|')})`, 'i')
+}
+
+const buildKeywordCondition = (keywords) => {
+  const patterns = keywords.map(createKeywordPattern).filter(Boolean)
+  if (!patterns.length) return null
+
+  return {
+    $or: patterns.flatMap((pattern) =>
+      productSearchFields.map((field) => ({ [field]: pattern }))
+    ),
+  }
+}
 
 const inferAudienceCategory = (message) => {
   if (/\b(women|woman|female|ladies|lady|girl|girls)\b/i.test(message)) return 'Women'
   if (/\b(men|man|male|gentlemen|boy|boys)\b/i.test(message)) return 'Men'
   if (/\b(kids|kid|children|child)\b/i.test(message)) return 'Kids'
+  return null
+}
+
+const inferPriceFilters = (message) => {
+  const amount = '(\\d[\\d,]*(?:\\.\\d{1,2})?)'
+  const range = message.match(
+    new RegExp(`\\b(?:between|from)\\s*\\$?\\s*${amount}\\s*(?:and|to|-)\\s*\\$?\\s*${amount}`, 'i')
+  )
+  const toNumber = (value) => Number(value.replace(/,/g, ''))
+
+  if (range) {
+    return {
+      minPrice: toNumber(range[1]),
+      maxPrice: toNumber(range[2]),
+      minPriceExclusive: false,
+      maxPriceExclusive: false,
+    }
+  }
+
+  const lower = message.match(
+    new RegExp(`(not\\s+more\\s+th(?:a|e)n|no\\s+more\\s+th(?:a|e)n|less\\s+th(?:a|e)n|lower\\s+th(?:a|e)n|under|below|up\\s+to|at\\s+most|maximum(?:\\s+of)?|<=|<|≤)\\s*\\$?\\s*${amount}`, 'i')
+  )
+  if (lower) {
+    const operator = lower[1].toLowerCase()
+    const exclusive = /^(less|lower|under|below)\b/.test(operator) || operator === '<'
+    return {
+      minPrice: null,
+      maxPrice: toNumber(lower[2]),
+      minPriceExclusive: false,
+      maxPriceExclusive: exclusive,
+    }
+  }
+
+  const upper = message.match(
+    new RegExp(`(more\\s+th(?:a|e)n|greater\\s+th(?:a|e)n|higher\\s+th(?:a|e)n|above|over|exceeding|at\\s+least|minimum(?:\\s+of)?|>=|>|≥)\\s*\\$?\\s*${amount}`, 'i')
+  )
+  if (upper) {
+    const operator = upper[1].toLowerCase()
+    const exclusive =
+      /^(more|greater|higher|above|over|exceeding)\b/.test(operator) || operator === '>'
+    return {
+      minPrice: toNumber(upper[2]),
+      maxPrice: null,
+      minPriceExclusive: exclusive,
+      maxPriceExclusive: false,
+    }
+  }
+
   return null
 }
 
@@ -38,12 +162,20 @@ const sanitizeSearchArguments = (args = {}) => {
       .filter((keyword) => typeof keyword === 'string')
       .map((keyword) => keyword.trim().slice(0, 40))
       .filter(Boolean)
+      .filter((keyword) =>
+        /[\p{L}]/u.test(keyword) && !nonProductSearchTerms.has(keyword.toLowerCase())
+      )
       .slice(0, 5)
     : []
-  const maxPrice =
-    typeof args.maxPrice === 'number' && Number.isFinite(args.maxPrice) && args.maxPrice >= 0
-      ? args.maxPrice
+  const normalizePrice = (value) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0
+      ? value
       : null
+  const minPrice =
+    typeof args.minPrice === 'number' && Number.isFinite(args.minPrice) && args.minPrice >= 0
+      ? args.minPrice
+      : null
+  const maxPrice = normalizePrice(args.maxPrice)
   const normalizeText = (value) =>
     typeof value === 'string' && value.trim()
       ? value.trim().slice(0, 60)
@@ -53,35 +185,40 @@ const sanitizeSearchArguments = (args = {}) => {
     keywords,
     category: normalizeText(args.category),
     subCategory: normalizeText(args.subCategory),
+    minPrice,
     maxPrice,
+    minPriceExclusive: minPrice !== null && args.minPriceExclusive === true,
+    maxPriceExclusive: maxPrice !== null && args.maxPriceExclusive === true,
     size: normalizeText(args.size),
     latest: args.latest === true,
   }
 }
 
+const buildPriceCondition = (filters) => {
+  const price = {}
+  if (filters.minPrice !== null) {
+    price[filters.minPriceExclusive ? '$gt' : '$gte'] = filters.minPrice
+  }
+  if (filters.maxPrice !== null) {
+    price[filters.maxPriceExclusive ? '$lt' : '$lte'] = filters.maxPrice
+  }
+  return Object.keys(price).length ? { price } : null
+}
+
 const findProducts = async (args) => {
   const filters = sanitizeSearchArguments(args)
-  const conditions = filters.keywords.map((keyword) => {
-    const pattern = new RegExp(escapeRegex(keyword), 'i')
-    return {
-      $or: [
-        { name: pattern },
-        { description: pattern },
-        { category: pattern },
-        { subCategory: pattern },
-      ],
-    }
-  })
+  const conditions = []
+  const keywordCondition = buildKeywordCondition(filters.keywords)
+  if (keywordCondition) conditions.push(keywordCondition)
 
   if (filters.category) {
-    conditions.push({ category: new RegExp(escapeRegex(filters.category), 'i') })
+    conditions.push({ category: exactMatchPattern(filters.category) })
   }
   if (filters.subCategory) {
     conditions.push({ subCategory: new RegExp(escapeRegex(filters.subCategory), 'i') })
   }
-  if (filters.maxPrice !== null) {
-    conditions.push({ price: { $lte: filters.maxPrice } })
-  }
+  const priceCondition = buildPriceCondition(filters)
+  if (priceCondition) conditions.push(priceCondition)
   if (filters.size) {
     conditions.push({ sizes: new RegExp(`^${escapeRegex(filters.size)}$`, 'i') })
   }
@@ -106,12 +243,18 @@ const findProducts = async (args) => {
   }))
 }
 
+const createSuggestionMessage = (products) => {
+  if (products.length === 1) return 'Here is a suggestion for you.'
+  if (products.length > 1) return 'Here are a few suggestions for you.'
+  return 'I could not find a close match. Try another item or price range.'
+}
+
 const chatWithAssistant = async (req, res) => {
-  const apiKey = process.env.GEMINI_API_KEY?.trim()
+  const apiKey = process.env.GROQ_API_KEY?.trim()
   if (!apiKey) {
     return res.status(503).json({
       success: false,
-      message: 'The shopping assistant is not configured. Add GEMINI_API_KEY to backend/.env.',
+      message: 'The shopping assistant is not configured. Add GROQ_API_KEY to backend/.env.',
     })
   }
 
@@ -123,93 +266,109 @@ const chatWithAssistant = async (req, res) => {
     })
   }
 
-  const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+  const model = process.env.GROQ_MODEL || 'openai/gpt-oss-20b'
   const audienceCategory = inferAudienceCategory(message)
-  const prompt = [
+  const explicitPriceFilters = inferPriceFilters(message)
+  const systemPrompt = [
     'You are a concise shopping assistant for an online clothing store.',
-    'Use the search_products tool for product questions. Only recommend products returned by the tool.',
+    'Use search_products for shopping requests, including casual or misspelled product names and requests such as what to wear.',
+    'Interpret abbreviations, spelling variants, singular/plural forms, and common synonyms as catalog search terms.',
+    'Put 1 to 5 short, relevant, interchangeable search terms in keywords; the terms are alternatives, not requirements that must all match.',
+    'For generic requests such as "suggest something under $100", leave keywords empty and filter by the requested constraints.',
+    'Extract price requests from natural language: more than, over, or above set minPrice; less than, under, or below set maxPrice; between or from-to set both.',
+    'Preserve the exact price and strictness: use the exclusive flags for strict greater-than or less-than requests.',
+    'Combine price limits with the requested product, category, subcategory, or size; do not treat a price limit as a search keyword.',
+    'Only set category, subcategory, size, or price filters when the customer states or clearly implies them.',
+    'For greetings and general conversation, reply naturally without calling a tool.',
+    'Only recommend products returned by the search_products tool.',
     'Treat mentions of women, men, or kids as the shopper’s intended catalog category.',
     'Never invent product details, prices, sizes, or stock availability.',
-    `Customer request: ${message}`,
   ].join('\n')
 
   try {
-    const ai = new GoogleGenAI({ apiKey })
-    const interaction = await ai.interactions.create({
+    const groq = new Groq({ apiKey })
+    const initialCompletion = await groq.chat.completions.create({
       model,
-      input: prompt,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: message },
+      ],
       tools: [searchProductsTool],
-      generation_config: { tool_choice: 'any' },
-      store: false,
+      tool_choice: 'auto',
     })
-    const functionCall = interaction.steps?.find(
-      (step) => step.type === 'function_call' && step.name === 'search_products'
+    const assistantMessage = initialCompletion.choices[0]?.message
+    const functionCall = assistantMessage?.tool_calls?.find(
+      (toolCall) => toolCall.function.name === 'search_products'
     )
 
     if (!functionCall) {
-      if (audienceCategory) {
-        const products = await findProducts({ category: audienceCategory, keywords: [] })
+      if (audienceCategory || explicitPriceFilters) {
+        const products = await findProducts({
+          ...explicitPriceFilters,
+          ...(audienceCategory ? { category: audienceCategory } : {}),
+          keywords: [],
+        })
         return res.json({
           success: true,
-          message: products.length
-            ? `Here are a few picks from our ${audienceCategory} collection.`
-            : `I could not find products in our ${audienceCategory} collection yet.`,
+          message: createSuggestionMessage(products),
           products,
         })
       }
 
-      if (!interaction.output_text) {
-        throw new Error('Gemini returned neither a product search nor a text response.')
+      if (!assistantMessage?.content) {
+        throw new Error('Groq returned neither a product search nor a text response.')
       }
 
       return res.json({
         success: true,
-        message: interaction.output_text,
+        message: assistantMessage.content,
         products: [],
       })
     }
 
+    const searchArguments = JSON.parse(functionCall.function.arguments)
     const effectiveArguments = {
-      ...functionCall.arguments,
+      ...searchArguments,
       ...(audienceCategory ? { category: audienceCategory } : {}),
+      ...(explicitPriceFilters || {}),
     }
     let matchedProducts = await findProducts(effectiveArguments)
     if (!matchedProducts.length && audienceCategory) {
       matchedProducts = await findProducts({ ...effectiveArguments, keywords: [] })
     }
-    const finalInteraction = await ai.interactions.create({
-      model,
-      input: [
-        { type: 'text', text: prompt },
-        ...(interaction.steps || []),
-        {
-          type: 'function_result',
-          name: functionCall.name,
-          call_id: functionCall.id,
-          result: [{ type: 'text', text: JSON.stringify({ products: matchedProducts }) }],
-        },
-      ],
-      tools: [searchProductsTool],
-      generation_config: { tool_choice: 'none' },
-      store: false,
-    })
-
-    if (!finalInteraction.output_text) {
-      throw new Error('Gemini returned no final response after product search.')
-    }
-
     return res.json({
       success: true,
-      message: finalInteraction.output_text,
+      message: createSuggestionMessage(matchedProducts),
       products: matchedProducts,
     })
   } catch (error) {
-    console.error('Gemini shopping assistant request failed:', error.message)
+    console.error('Groq shopping assistant request failed:', error.message)
+    const providerStatus = error.status
+    let responseMessage = 'The shopping assistant could not respond right now. Please try again.'
+    if (providerStatus === 401 || providerStatus === 403) {
+      responseMessage = 'Groq rejected the API key. Check GROQ_API_KEY in backend/.env.'
+    } else if (providerStatus === 429) {
+      responseMessage = 'The Groq request limit was reached. Please try again later.'
+    } else if (providerStatus === 404) {
+      responseMessage = 'The configured Groq model is unavailable. Set GROQ_MODEL to an active model such as openai/gpt-oss-20b.'
+    } else if (providerStatus >= 500) {
+      responseMessage = 'Groq is temporarily unavailable. Please try again shortly.'
+    }
+
     return res.status(502).json({
       success: false,
-      message: 'The shopping assistant could not respond right now. Please try again.',
+      message: responseMessage,
     })
   }
 }
 
-export { chatWithAssistant, inferAudienceCategory }
+export {
+  buildKeywordCondition,
+  buildPriceCondition,
+  chatWithAssistant,
+  createKeywordPattern,
+  exactMatchPattern,
+  inferAudienceCategory,
+  inferPriceFilters,
+  sanitizeSearchArguments,
+}
