@@ -107,9 +107,49 @@ const PlaceOrder = () => {
         const responseRazorpay = await axios.post(backendUrl + '/api/order/razorpay',orderData,{headers:{token}});
 
         if (responseRazorpay.data.success) {
-          console.log(responseRazorpay.data.order);
-          
-          
+          if (!window.Razorpay) {
+            throw new Error('Razorpay Checkout failed to load. Please refresh and try again.')
+          }
+
+          const {order, key} = responseRazorpay.data
+          if (!key || !order?.id) {
+            throw new Error('Razorpay order or key is missing from the backend response. Restart the backend and try again.')
+          }
+
+          const razorpayCheckout = new window.Razorpay({
+            key,
+            amount: order.amount,
+            currency: order.currency,
+            name: 'Fitra',
+            description: 'Order payment',
+            order_id: order.id,
+            prefill: {
+              name: `${formData.firstName} ${formData.lastName}`.trim(),
+              email: formData.email,
+              contact: formData.phone,
+            },
+            handler: async (paymentResponse) => {
+              try {
+                const verificationResponse = await axios.post(
+                  backendUrl + '/api/order/verifyRazorpay',
+                  paymentResponse,
+                  {headers:{token}}
+                )
+                if (verificationResponse.data.success) {
+                  setCartItems({})
+                  navigate('/orders')
+                } else {
+                  toast.error(verificationResponse.data.message)
+                }
+              } catch (error) {
+                console.log(error)
+                toast.error(error.message)
+              }
+            },
+          })
+          razorpayCheckout.open()
+        }else{
+          toast.error(responseRazorpay.data.message)
         }
 
 

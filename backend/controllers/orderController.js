@@ -1,18 +1,21 @@
 
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/user_model.js";
+import crypto from 'node:crypto'
 import Stripe from 'stripe'
 import razorpay from 'razorpay'
 //global varibales
 
 const currency = 'usd'
 const deliveryCharges = 10
+const razorpayKeyId = process.env.RAZORPAY_KEY_ID?.trim()
+const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET?.trim()
 
 
 // GATEWAY INITALIZED
 const razorpayInstance = new razorpay({
-  key_id : process.env.RAZORPAY_KEY_ID,
-  key_secret : process.env.RAZORPAY_KEY_SECRET
+  key_id : razorpayKeyId,
+  key_secret : razorpayKeySecret
 })
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
 
@@ -197,7 +200,12 @@ const verifyStripe = async (req,res) =>{
 const placeOrderRazorPay = async(req,res) =>{
 
   try {
-
+    if (!razorpayKeyId || !razorpayKeySecret) {
+      return res.status(503).json({
+        success: false,
+        message: 'Razorpay is not configured. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in backend/.env.',
+      })
+    }
 
     const {userId,items,amount,address} = req.body;
     
@@ -221,16 +229,14 @@ const placeOrderRazorPay = async(req,res) =>{
 
     }
 
-    await razorpayInstance.orders.create(options,(error,orders)=>{
+    const razorpayOrder = await razorpayInstance.orders.create(options)
+    newOrder.razorpayOrderId = razorpayOrder.id
+    await newOrder.save()
 
-      if (error) {
-        console.log(error);
-        return res.json({success:false, message:error})
-        
-      }
-      res.json({success:true,order})
-
-
+    res.json({
+      success: true,
+      order: razorpayOrder,
+      key: razorpayKeyId,
     })
     
   } catch (error) {
@@ -241,6 +247,48 @@ const placeOrderRazorPay = async(req,res) =>{
     
   }
   
+}
+
+const verifyRazorpay = async (req,res) => {
+  try {
+    const {razorpay_order_id, razorpay_payment_id, razorpay_signature, userId} = req.body
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.json({success:false, message:'Razorpay payment details are required'})
+    }
+
+    const order = await orderModel.findOne({
+      userId,
+      razorpayOrderId: razorpay_order_id,
+      paymentMethod: 'Razorpay',
+    })
+    if (!order) {
+      return res.json({success:false, message:'Razorpay order not found'})
+    }
+
+    const expectedSignature = crypto
+      .createHmac('sha256', razorpayKeySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex')
+    const receivedSignature = Buffer.from(razorpay_signature, 'hex')
+    const expectedSignatureBuffer = Buffer.from(expectedSignature, 'hex')
+    if (
+      receivedSignature.length !== expectedSignatureBuffer.length ||
+      !crypto.timingSafeEqual(receivedSignature, expectedSignatureBuffer)
+    ) {
+      return res.json({success:false, message:'Razorpay payment signature is invalid'})
+    }
+
+    await orderModel.findByIdAndUpdate(order._id, {
+      payment: true,
+      razorpayPaymentId: razorpay_payment_id,
+    })
+    await userModel.findByIdAndUpdate(userId,{cartData:{}})
+
+    return res.json({success:true})
+  } catch (error) {
+    console.log(error)
+    return res.json({success:false,message:error.message})
+  }
 }
 
 // All orders data for admin panel
@@ -299,4 +347,4 @@ const updateStatus = async(req,res) =>{
   
 }
 
-export {verifyStripe,placeOrder,placeOrderRazorPay,placeOrderStripe,allOrders,userOrders,updateStatus}
+export {verifyStripe,verifyRazorpay,placeOrder,placeOrderRazorPay,placeOrderStripe,allOrders,userOrders,updateStatus}

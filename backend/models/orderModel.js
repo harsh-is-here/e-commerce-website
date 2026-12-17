@@ -9,6 +9,8 @@ const orderSchema = new mongoose.Schema({
   paymentMethod: {type: String , required: true},
   payment: {type: Boolean , required: true, default: false},
   stripeSessionId: {type: String, default: null},
+  razorpayOrderId: {type: String, default: null},
+  razorpayPaymentId: {type: String, default: null},
   date: {type: Number , required: true}
 })
 
