@@ -63,6 +63,7 @@ admin/src/
 - Home page with a hero carousel, latest arrivals, best sellers, policy information, and newsletter UI.
 - Product collection with search, category and subcategory filters, and price sorting.
 - Product detail view with image selection, available sizes, related products, descriptions, and customer reviews.
+- Customer reviews can include up to three verified JPG, PNG, or WebP photos.
 - Size-specific cart quantities and order checkout.
 - Customer registration, sign-in, and order history.
 - Floating shopping assistant for natural-language catalog searches.
@@ -106,7 +107,10 @@ All API routes are mounted under `/api`. Customer and admin authenticated routes
 |---|---|---|---|
 | `GET` | `/api/product/list` | Public | List all products |
 | `POST` | `/api/product/single` | Public | Fetch one product by `productId` |
-| `POST` | `/api/product/review` | Customer | Submit a 1–5 star review and comment for a product |
+| `POST` | `/api/product/review-upload-auth` | Customer | Get short-lived ImageKit upload credentials for one review photo |
+| `POST` | `/api/product/review-upload-complete` | Customer | Verify an ImageKit upload before it can be attached to a review |
+| `POST` | `/api/product/review-upload-cancel` | Customer | Remove an unused review photo upload |
+| `POST` | `/api/product/review` | Customer | Submit a 1–5 star review, comment, and up to three verified photos |
 | `POST` | `/api/product/add` | Admin | Add product and image files (`image1`–`image4`) |
 | `POST` | `/api/product/remove` | Admin | Remove product by `id` |
 
@@ -141,7 +145,7 @@ All API routes are mounted under `/api`. Customer and admin authenticated routes
 ## Data model overview
 
 - **User:** name, unique email, bcrypt-hashed password, and cart data keyed by product ID and size.
-- **Product:** name, description, numeric price, Cloudinary image URLs, category, subcategory, sizes, bestseller flag, creation date, and customer reviews (reviewer, rating, comment, and date).
+- **Product:** name, description, numeric price, Cloudinary image URLs, category, subcategory, sizes, bestseller flag, creation date, and customer reviews (reviewer, rating, comment, date, and optional ImageKit photo URLs/file IDs).
 - **Order:** user ID, purchased item snapshots, amount, delivery address, fulfilment status, payment method/state, payment provider IDs, and date.
 
 Order fulfilment status defaults to `Order Placed`; the admin panel can set it to `Packing`, `Shipped`, `Out for Delivery`, or `Delivered`.
@@ -161,6 +165,10 @@ CLOUDINARY_NAME=<cloud-name>
 CLOUDINARY_API_KEY=<api-key>
 CLOUDINARY_SECRET_KEY=<api-secret>
 
+IMAGEKIT_PUBLIC_KEY=<imagekit-public-key>
+IMAGEKIT_PRIVATE_KEY=<imagekit-private-key>
+IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/<your-imagekit-id>
+
 ADMIN_EMAIL=<admin-email>
 ADMIN_PASSWORD=<admin-password>
 
@@ -176,6 +184,12 @@ GROQ_MODEL=openai/gpt-oss-20b
 ```
 
 Do not commit real credentials. The backend loads `backend/.env` relative to the backend source directory, regardless of the shell's working directory. MongoDB connects to the `e-commerce` database.
+
+### ImageKit review photos
+
+Create an ImageKit account and copy the public key, private key, and URL endpoint from the ImageKit dashboard into `backend/.env`. Keep `IMAGEKIT_PRIVATE_KEY` on the backend only; the authenticated upload-authorization endpoint returns only the public key and short-lived signed upload parameters.
+
+Review photos upload directly from the browser to ImageKit. The backend checks the returned file ID, path, MIME type, and size before accepting the photo, and stores only its ImageKit URL and file ID in the product review. Each upload authorization expires after 10 minutes. Abandoned files are removed by a backend cleanup task that runs at startup and every five minutes; keep the API process running to perform cleanup.
 
 ### 2. Configure the frontends
 

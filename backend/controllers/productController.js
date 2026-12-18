@@ -1,6 +1,8 @@
 import {v2 as cloudinary} from "cloudinary";
 import productModel from "../models/product_model.js";
 import userModel from "../models/user_model.js";
+import reviewUploadModel from "../models/reviewUploadModel.js";
+import {MAX_REVIEW_IMAGES} from "../utils/reviewImageValidation.js";
 
 // function for add product
 
@@ -126,16 +128,35 @@ const singleProduct = async (req,res) =>{
 
 const addReview = async (req,res) => {
   try {
-    const {productId, rating, comment, userId} = req.body
+    const {productId, rating, comment, images = [], userId} = req.body
     const numericRating = Number(rating)
     const reviewComment = typeof comment === 'string' ? comment.trim() : ''
 
     if (!productId || !Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
-      return res.json({success: false, message: 'Please provide a product and a rating from 1 to 5'})
+      return res.status(400).json({success: false, message: 'Please provide a product and a rating from 1 to 5'})
     }
 
     if (!reviewComment || reviewComment.length > 1000) {
-      return res.json({success: false, message: 'Review must be between 1 and 1000 characters'})
+      return res.status(400).json({success: false, message: 'Review must be between 1 and 1000 characters'})
+    }
+
+    if (!Array.isArray(images) || images.length > MAX_REVIEW_IMAGES) {
+      return res.status(400).json({success: false, message: 'A review can include up to 3 images'})
+    }
+
+    if (images.some((image) =>
+      !image
+      || typeof image.uploadToken !== 'string'
+      || typeof image.fileId !== 'string'
+      || typeof image.imageUrl !== 'string'
+    )) {
+      return res.status(400).json({success: false, message: 'Review images must be uploaded and verified first'})
+    }
+
+    const uploadTokens = images.map((image) => image.uploadToken)
+    const fileIds = images.map((image) => image.fileId)
+    if (new Set(uploadTokens).size !== uploadTokens.length || new Set(fileIds).size !== fileIds.length) {
+      return res.status(400).json({success: false, message: 'Duplicate review images are not allowed'})
     }
 
     const [product, user] = await Promise.all([
@@ -144,15 +165,40 @@ const addReview = async (req,res) => {
     ])
 
     if (!product) {
-      return res.json({success: false, message: 'Product not found'})
+      return res.status(404).json({success: false, message: 'Product not found'})
     }
 
     if (!user) {
-      return res.json({success: false, message: 'User not found. Please sign in again'})
+      return res.status(401).json({success: false, message: 'User not found. Please sign in again'})
     }
 
     if (product.reviews.some((review) => review.userId === userId)) {
-      return res.json({success: false, message: 'You have already reviewed this product'})
+      return res.status(409).json({success: false, message: 'You have already reviewed this product'})
+    }
+
+    let verifiedImages = []
+    if (images.length > 0) {
+      const uploads = await reviewUploadModel.find({
+        uploadToken: {$in: uploadTokens},
+        userId,
+        productId,
+        status: 'uploaded',
+        expiresAt: {$gt: new Date()}
+      })
+
+      if (uploads.length !== images.length) {
+        return res.status(400).json({success: false, message: 'One or more review image uploads are invalid or expired'})
+      }
+
+      const uploadsByToken = new Map(uploads.map((upload) => [upload.uploadToken, upload]))
+      verifiedImages = images.map((image) => {
+        const upload = uploadsByToken.get(image.uploadToken)
+        if (!upload || upload.fileId !== image.fileId || upload.imageUrl !== image.imageUrl) {
+          throw new Error('Review image metadata does not match the verified upload')
+        }
+
+        return {imageUrl: upload.imageUrl, fileId: upload.fileId}
+      })
     }
 
     product.reviews.push({
@@ -160,9 +206,18 @@ const addReview = async (req,res) => {
       userName: user.name,
       rating: numericRating,
       comment: reviewComment,
-      date: Date.now()
+      date: Date.now(),
+      images: verifiedImages
     })
     await product.save()
+
+    if (uploadTokens.length > 0) {
+      try {
+        await reviewUploadModel.deleteMany({uploadToken: {$in: uploadTokens}, userId})
+      } catch (cleanupError) {
+        console.error('Failed to remove completed review upload records:', cleanupError)
+      }
+    }
 
     const reviews = product.reviews
       .slice()
@@ -171,7 +226,11 @@ const addReview = async (req,res) => {
     return res.json({success: true, reviews})
   } catch (error) {
     console.log(error)
-    return res.json({success: false, message: error.message})
+    const isMetadataError = error.message === 'Review image metadata does not match the verified upload'
+    return res.status(isMetadataError ? 400 : 500).json({
+      success: false,
+      message: isMetadataError ? error.message : 'Could not submit review'
+    })
   }
 }
 

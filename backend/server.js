@@ -8,12 +8,15 @@ import productRouter from './routes/productRoute.js'
 import cartRouter from './routes/cartRoute.js'
 import orderRouter from './routes/orderRoute.js'
 import assistantRouter from './routes/assistantRoute.js'
+import {startReviewUploadCleanup} from './services/reviewUploadCleanup.js'
 
 // App config
 
 const app = express()
 const port = process.env.PORT || 4000
 connectDB()
+  .then(startReviewUploadCleanup)
+  .catch((error) => console.error('Database connection failed:', error))
 connectCloudinary()
 
 // middlewares
