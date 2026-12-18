@@ -1,5 +1,6 @@
 import {v2 as cloudinary} from "cloudinary";
 import productModel from "../models/product_model.js";
+import userModel from "../models/user_model.js";
 
 // function for add product
 
@@ -123,4 +124,55 @@ const singleProduct = async (req,res) =>{
   
 }
 
-export  {addProduct,listProducts,removeProduct,singleProduct}
+const addReview = async (req,res) => {
+  try {
+    const {productId, rating, comment, userId} = req.body
+    const numericRating = Number(rating)
+    const reviewComment = typeof comment === 'string' ? comment.trim() : ''
+
+    if (!productId || !Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
+      return res.json({success: false, message: 'Please provide a product and a rating from 1 to 5'})
+    }
+
+    if (!reviewComment || reviewComment.length > 1000) {
+      return res.json({success: false, message: 'Review must be between 1 and 1000 characters'})
+    }
+
+    const [product, user] = await Promise.all([
+      productModel.findById(productId),
+      userModel.findById(userId).select('name')
+    ])
+
+    if (!product) {
+      return res.json({success: false, message: 'Product not found'})
+    }
+
+    if (!user) {
+      return res.json({success: false, message: 'User not found. Please sign in again'})
+    }
+
+    if (product.reviews.some((review) => review.userId === userId)) {
+      return res.json({success: false, message: 'You have already reviewed this product'})
+    }
+
+    product.reviews.push({
+      userId,
+      userName: user.name,
+      rating: numericRating,
+      comment: reviewComment,
+      date: Date.now()
+    })
+    await product.save()
+
+    const reviews = product.reviews
+      .slice()
+      .sort((first, second) => second.date - first.date)
+
+    return res.json({success: true, reviews})
+  } catch (error) {
+    console.log(error)
+    return res.json({success: false, message: error.message})
+  }
+}
+
+export  {addProduct,listProducts,removeProduct,singleProduct,addReview}

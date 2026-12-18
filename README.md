@@ -62,7 +62,7 @@ admin/src/
 
 - Home page with a hero carousel, latest arrivals, best sellers, policy information, and newsletter UI.
 - Product collection with search, category and subcategory filters, and price sorting.
-- Product detail view with image selection, available sizes, and related products.
+- Product detail view with image selection, available sizes, related products, descriptions, and customer reviews.
 - Size-specific cart quantities and order checkout.
 - Customer registration, sign-in, and order history.
 - Floating shopping assistant for natural-language catalog searches.
@@ -106,6 +106,7 @@ All API routes are mounted under `/api`. Customer and admin authenticated routes
 |---|---|---|---|
 | `GET` | `/api/product/list` | Public | List all products |
 | `POST` | `/api/product/single` | Public | Fetch one product by `productId` |
+| `POST` | `/api/product/review` | Customer | Submit a 1–5 star review and comment for a product |
 | `POST` | `/api/product/add` | Admin | Add product and image files (`image1`–`image4`) |
 | `POST` | `/api/product/remove` | Admin | Remove product by `id` |
 
@@ -140,7 +141,7 @@ All API routes are mounted under `/api`. Customer and admin authenticated routes
 ## Data model overview
 
 - **User:** name, unique email, bcrypt-hashed password, and cart data keyed by product ID and size.
-- **Product:** name, description, numeric price, Cloudinary image URLs, category, subcategory, sizes, bestseller flag, and creation date.
+- **Product:** name, description, numeric price, Cloudinary image URLs, category, subcategory, sizes, bestseller flag, creation date, and customer reviews (reviewer, rating, comment, and date).
 - **Order:** user ID, purchased item snapshots, amount, delivery address, fulfilment status, payment method/state, payment provider IDs, and date.
 
 Order fulfilment status defaults to `Order Placed`; the admin panel can set it to `Packing`, `Shipped`, `Out for Delivery`, or `Delivered`.

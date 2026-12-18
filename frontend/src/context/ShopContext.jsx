@@ -186,7 +186,7 @@ const ShopContextProvider = (props) => {
 
 
   const value ={
-    products , currency , delivery_fee,
+    products , setProducts, currency , delivery_fee,
     search , setSearch, showSearch,setShowSearch,
     cartItems,setCartItems,addToCart,getCartCount,updateQuantity,
     getCartAmount,navigate,backendUrl,token,setToken
