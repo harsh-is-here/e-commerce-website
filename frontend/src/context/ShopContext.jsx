@@ -24,33 +24,40 @@ const ShopContextProvider = (props) => {
 
   const addToCart = async (itemId,size)=>{
 
-    if (!size) {
+    const product = products.find((item) => item._id === itemId)
+    if (!product) {
+      toast.error('Product is not available')
+      return
+    }
+
+    const sizeOptions = Array.isArray(product.sizes) ? product.sizes : []
+    if (sizeOptions.length > 0 && !sizeOptions.includes(size)) {
       toast.error('Select Product Size');
       return
-      
     }
+    const selectedSize = sizeOptions.length > 0 ? size : ''
 
     let cartData = structuredClone(cartItems);
 
     if (cartData[itemId]) {
-      if (cartData[itemId][size]) {
-        cartData[itemId][size]+=1;
+      if (cartData[itemId][selectedSize]) {
+        cartData[itemId][selectedSize]+=1;
         
       }
       else{
-        cartData[itemId][size]=1;
+        cartData[itemId][selectedSize]=1;
       }
       
     }
     else{
       cartData[itemId]={};
-      cartData[itemId][size]=1;
+      cartData[itemId][selectedSize]=1;
     }
     setCartItems(cartData);
 
     if (token) {
       try {
-        await axios.post(backendUrl + '/api/cart/add',{itemId,size},{headers:{token}})
+        await axios.post(backendUrl + '/api/cart/add',{itemId,size:selectedSize},{headers:{token}})
 
         
       } catch (error) {

@@ -12,7 +12,22 @@ const addProduct = async (req,res) =>{
 
     const {name,description,price,category,subCategory,sizes,bestseller} = req.body
 
-    
+    const normalizedCategory = typeof category === 'string' ? category.trim() : ''
+    if (!normalizedCategory) {
+      return res.status(400).json({success: false, message: 'Product category is required'})
+    }
+
+    let parsedSizes = []
+    try {
+      if (sizes) {
+        parsedSizes = Array.isArray(sizes) ? sizes : JSON.parse(sizes)
+      }
+    } catch {
+      return res.status(400).json({success: false, message: 'Product sizes must be a valid list'})
+    }
+    if (!Array.isArray(parsedSizes) || parsedSizes.some((size) => typeof size !== 'string')) {
+      return res.status(400).json({success: false, message: 'Product sizes must be a valid list'})
+    }
 
     const image1 = req.files.image1 && req.files.image1[0]
     const image2 = req.files.image2 && req.files.image2[0]
@@ -32,11 +47,11 @@ const addProduct = async (req,res) =>{
     const productData = {
       name,
       description,
-      category,
+      category: normalizedCategory,
       price: Number(price),
-      subCategory,
+      subCategory: typeof subCategory === 'string' ? subCategory.trim() : '',
       bestseller: bestseller==="true"?true:false,
-      sizes:JSON.parse(sizes),
+      sizes: parsedSizes,
       image : imagesUrl,
       date: Date.now()
 

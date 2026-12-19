@@ -4,7 +4,7 @@ import axios from 'axios'
 import { backendUrl } from '../App'
 import { toast } from 'react-toastify'
 
-const add = ({token}) => {
+const Add = ({token}) => {
   const [image1,setImage1] = useState(false)
   const [image2,setImage2] = useState(false)
   const [image3,setImage3] = useState(false)
@@ -13,8 +13,8 @@ const add = ({token}) => {
   const [name,setName] = useState("");
   const [description,setDescription] = useState("");
   const [price,setPrice] = useState("");
-  const [category,setCategory] = useState("Men");
-  const [subCategory,setSubCategory] = useState("Topwear");
+  const [category,setCategory] = useState("");
+  const [subCategory,setSubCategory] = useState("");
   const [bestseller, setBestseller] = useState(false);
   const [sizes,setSizes] = useState([]);
   
@@ -22,14 +22,19 @@ const add = ({token}) => {
   const onSubmitHandler = async (e)=> {
     e.preventDefault();
 
+    if (!category.trim()) {
+      toast.error('Please enter a product category')
+      return
+    }
+
     try {
       const formData = new FormData()
 
       formData.append("name",name)
       formData.append("description",description)
       formData.append("price",price)
-      formData.append("category",category)
-      formData.append("subCategory",subCategory)
+      formData.append("category",category.trim())
+      formData.append("subCategory",subCategory.trim())
       formData.append("bestseller",bestseller)
       formData.append("sizes",JSON.stringify(sizes))
 
@@ -49,6 +54,9 @@ const add = ({token}) => {
         setImage3(false)
         setImage4(false)
         setPrice('')
+        setCategory('')
+        setSubCategory('')
+        setSizes([])
       }else {
         toast.error(response.data.message)
 
@@ -110,23 +118,13 @@ const add = ({token}) => {
 
       <div className='flex flex-col sm:flex-row gap-2 w-full sm:gap-8'>
         <div className='w-full sm:w-44'>
-          <p className='mb-2'>Product category</p>
-          <select onChange={(e)=>setCategory(e.target.value)} value={category} className='w-full min-w-45 px-3 py-2 bg-white'>
-            <option value="Men">Men</option>
-            <option value="Women">Women</option>
-            <option value="Kids">Kids</option>
-
-          </select>
+          <label className='mb-2 block' htmlFor='product-category'>Product category</label>
+          <input id='product-category' onChange={(e)=>setCategory(e.target.value)} value={category} className='w-full' type='text' placeholder='e.g. Electronics' required />
         </div>
 
         <div className='w-full sm:w-44'>
-          <p className='mb-2'>Sub category</p>
-          <select onChange={(e)=>setSubCategory(e.target.value)} value={subCategory} className='w-full min-w-45 px-3 py-2 bg-white'>
-            <option value="Topwear">Topwear</option>
-            <option value="Bottomwear">Bottomwear</option>
-            <option value="Winterwear">Winterwear</option>
-
-          </select>
+          <label className='mb-2 block' htmlFor='product-type'>Product type (optional)</label>
+          <input id='product-type' onChange={(e)=>setSubCategory(e.target.value)} value={subCategory} className='w-full' type='text' placeholder='e.g. Headphones' />
         </div>
 
         <div>
@@ -137,7 +135,7 @@ const add = ({token}) => {
       </div>
 
       <div>
-        <p className='mb-2'>Product Sizes</p>
+        <p className='mb-2'>Size options (optional)</p>
         <div className='flex gap-3'>
           <div onClick={()=> setSizes(prev => prev.includes("S") ? prev.filter( item => item!== "S") : [...prev,"S"])}>
             <p className={`${sizes.includes("S") ? "bg-pink-100":"bg-slate-200"} px-3 py-1 cursor-pointer`}>S</p>
@@ -176,4 +174,4 @@ const add = ({token}) => {
   )
 }
 
-export default add
+export default Add

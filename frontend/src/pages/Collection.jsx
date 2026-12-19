@@ -11,6 +11,14 @@ const Collection = () => {
   const [category,setCategory]= useState([]);
   const [subCategory,setSubCategory] = useState([]);
   const [sortType,setSortType] = useState('relavent');
+  const availableCategories = [...new Set(products.map((product) => product.category?.trim()).filter(Boolean))]
+    .sort((first, second) => first.localeCompare(second))
+  const availableSubCategories = [...new Set(
+    products
+      .filter((product) => category.length === 0 || category.includes(product.category))
+      .map((product) => product.subCategory?.trim())
+      .filter(Boolean)
+  )].sort((first, second) => first.localeCompare(second))
 
   const toggleCategory = (e) => {
     const value = e.target.value;
@@ -20,17 +28,16 @@ const Collection = () => {
         ? prev.filter((item) => item !== value)
         : [...prev, value];
 
-      console.log(nextCategory);
       return nextCategory;
     });
   }
   const toggleSubcategory= (e)=>{
-    if(subCategory.includes(e.target.value)){
-      setSubCategory(prev=> prev.filter(item=> item !== e.target.value))
-    }
-    else{
-      setSubCategory(prev=> [...prev,e.target.value])
-    }
+    const value = e.target.value
+    setSubCategory((previous) =>
+      previous.includes(value)
+        ? previous.filter((item) => item !== value)
+        : [...previous, value]
+    )
   }
 
   
@@ -97,39 +104,29 @@ const Collection = () => {
         <div className={`border border-gray-300 pl-5 py-3 mt-6 ${showFilter ? '' : 'hidden'} sm:block`}>
           <p   className='mb-3 text-sm font-medium'>CATEGORY</p>
           <div className='flex flex-col gap-2 text-sm font-light text-gray-700'>
-            <label className='flex items-center gap-2'>
-              <input className='w-3' type="checkbox" value={'Men'} onChange={toggleCategory} checked={category.includes('Men')} />
-              Men
-            </label>
-            <label className='flex items-center gap-2'>
-              <input className='w-3' type="checkbox" value={'Women'} onChange={toggleCategory} checked={category.includes('Women')} />
-              Women
-            </label>
-            <label className='flex items-center gap-2'>
-              <input className='w-3' type="checkbox" value={'Kids'} onChange={toggleCategory} checked={category.includes('Kids')} />
-              Kids
-            </label>
+            {availableCategories.map((item) => (
+              <label className='flex items-center gap-2' key={item}>
+                <input className='w-3' type='checkbox' value={item} onChange={toggleCategory} checked={category.includes(item)} />
+                {item}
+              </label>
+            ))}
           </div>
         </div>
 
         {/* Subcategory Filter */}
-        <div className={`border border-gray-300 pl-5 py-3 my-5 ${showFilter ? '' : 'hidden'} sm:block`}>
-          <p className='mb-3 text-sm font-medium'>TYPE</p>
-          <div className='flex flex-col gap-2 text-sm font-light text-gray-700'>
-            <label className='flex items-center gap-2'>
-              <input className='w-3' type="checkbox" value={'Topwear'} onChange={toggleSubcategory} />
-              Topwear
-            </label>
-            <label className='flex items-center gap-2'>
-              <input className='w-3' type="checkbox" value={'Bottomwear'} onChange={toggleSubcategory} />
-              Bottomwear
-            </label>
-            <label className='flex items-center gap-2'>
-              <input className='w-3' type="checkbox" value={'Winterwear'} onChange={toggleSubcategory} />
-              Winterwear
-            </label>
+        {availableSubCategories.length > 0 && (
+          <div className={`border border-gray-300 pl-5 py-3 my-5 ${showFilter ? '' : 'hidden'} sm:block`}>
+            <p className='mb-3 text-sm font-medium'>TYPE</p>
+            <div className='flex flex-col gap-2 text-sm font-light text-gray-700'>
+              {availableSubCategories.map((item) => (
+                <label className='flex items-center gap-2' key={item}>
+                  <input className='w-3' type='checkbox' value={item} onChange={toggleSubcategory} checked={subCategory.includes(item)} />
+                  {item}
+                </label>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Right Side */}
@@ -148,10 +145,10 @@ const Collection = () => {
         </div>
 
         {/* Map Products */}
-        <div className='grid grid-cols-2 md:grid-col-3 lg:grid-cols-4 gap-4 gap-y-6'>
+        <div className='grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 gap-y-6'>
           {
-            filterProducts.map((item,index)=>(
-              <ProductItem key={index} _id={item._id} image={item.image} name={item.name} price={item.price} />
+            filterProducts.map((item)=>(
+              <ProductItem key={item._id} _id={item._id} image={item.image} name={item.name} price={item.price} />
 
             ))
           }

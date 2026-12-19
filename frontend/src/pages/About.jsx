@@ -13,10 +13,10 @@ const About = () => {
       <div className='my-10 flex flex-col md:flex-row gap-16'>
         <img className='w-full md:max-w-112.5' src={assets.about_img} alt="" />
         <div className='flex flex-col justify-center gap-6 md:w-2/4 text-gray-600'>
-        <p>Fitra brings a curated clothing collection together in one place, making it easy to browse styles for everyday wear.</p>
-        <p>Explore product photos, descriptions, and available sizes to find the pieces that suit your style.</p>
+        <p>Fitra brings a curated collection of products together in one place, making it easy to find items for everyday life.</p>
+        <p>Explore product photos, descriptions, and available options to find what works for you.</p>
         <b className='text-gray-800'>Our Mission</b>
-        <p>Our mission is to make discovering and shopping for clothing straightforward, with useful product details and a smooth online experience.</p>
+        <p>Our mission is to make discovering and shopping for products straightforward, with useful details and a smooth online experience.</p>
 
         </div>
 
@@ -29,12 +29,12 @@ const About = () => {
       <div className='flex flex-col md:flex-row text-sm mb-20'>
         <div className='border border-gray-300 px-10 md:px-16 py-8 sm:py-20 flex flex-col gap-5'>
           <b>Quality Assurance:</b>
-          <p className='text-gray-600'>Review each item's photos, description, and available sizes to make an informed choice before ordering.</p>
+          <p className='text-gray-600'>Review each item's photos, description, and available options to make an informed choice before ordering.</p>
 
         </div>
         <div className='border border-gray-300 px-10 md:px-16 py-8 sm:py-20 flex flex-col gap-5'>
           <b>Convenience:</b>
-          <p className='text-gray-600'>Browse the collection, choose a size, and add your selections to the cart whenever you're ready.</p>
+          <p className='text-gray-600'>Browse the collection, select any required options, and add items to your cart whenever you're ready.</p>
 
         </div>
         <div className='border border-gray-300 px-10 md:px-16 py-8 sm:py-20 flex flex-col gap-5'>

@@ -14,7 +14,9 @@ const RelatedProducts = ({category,subCategory}) => {
 
       productsCopy = productsCopy.filter((item)=>category === item.category);
 
-      productsCopy = productsCopy.filter((item)=> subCategory === item.subCategory);
+      if (subCategory) {
+        productsCopy = productsCopy.filter((item)=> subCategory === item.subCategory);
+      }
 
       setRelated(productsCopy.slice(0,5))
       
@@ -23,7 +25,7 @@ const RelatedProducts = ({category,subCategory}) => {
 
     }
 
-  },[products])
+  },[products, category, subCategory])
   return (
     <div className='my-24'>
       <div className='text-center text-3xl py-2'>
