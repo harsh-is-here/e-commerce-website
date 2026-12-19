@@ -1,5 +1,7 @@
 import Groq from 'groq-sdk'
 import productModel from '../models/product_model.js'
+import categoryModel from '../models/categoryModel.js'
+import subcategoryModel from '../models/subcategoryModel.js'
 
 const searchProductsTool = {
   type: 'function',
@@ -36,7 +38,7 @@ const searchProductsTool = {
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const exactMatchPattern = (value) => new RegExp(`^${escapeRegex(value)}$`, 'i')
-const productSearchFields = ['name', 'description', 'category', 'subCategory']
+const productSearchFields = ['name', 'description']
 const nonProductSearchTerms = new Set([
   'something',
   'anything',
@@ -209,14 +211,55 @@ const findProducts = async (args) => {
   const filters = sanitizeSearchArguments(args)
   const conditions = []
   const keywordCondition = buildKeywordCondition(filters.keywords)
-  if (keywordCondition) conditions.push(keywordCondition)
 
-  if (filters.category) {
-    conditions.push({ category: exactMatchPattern(filters.category) })
+  const audienceSubcategory = filters.category
+    ? new Map([
+      ['men', "Men's Clothing"],
+      ['women', "Women's Clothing"],
+      ['kids', "Kids' Clothing"]
+    ]).get(filters.category.toLowerCase())
+    : null
+  const categoryName = audienceSubcategory ? 'Fashion and Clothing' : filters.category
+  let selectedCategory = null
+  if (categoryName) {
+    selectedCategory = await categoryModel.findOne({
+      name: exactMatchPattern(categoryName),
+      isActive: true
+    }).select('_id').lean()
+    if (selectedCategory) conditions.push({categoryId: selectedCategory._id})
+    else conditions.push({categoryId: {$exists: false}})
   }
-  if (filters.subCategory) {
-    conditions.push({ subCategory: new RegExp(escapeRegex(filters.subCategory), 'i') })
+
+  const subcategoryName = filters.subCategory || audienceSubcategory
+  if (subcategoryName) {
+    const subcategoryFilter = {
+      name: exactMatchPattern(subcategoryName),
+      isActive: true,
+      ...(selectedCategory ? {categoryId: selectedCategory._id} : {})
+    }
+    const selectedSubcategory = await subcategoryModel.findOne(subcategoryFilter).select('_id').lean()
+    if (selectedSubcategory) conditions.push({subcategoryId: selectedSubcategory._id})
+    else conditions.push({subcategoryId: {$exists: false}})
   }
+
+  if (filters.keywords.length > 0) {
+    const keywordPatterns = filters.keywords.map(createKeywordPattern).filter(Boolean)
+    const nameFilter = {$or: keywordPatterns.map((pattern) => ({name: pattern}))}
+    const [matchingCategories, matchingSubcategories] = await Promise.all([
+      categoryModel.find({isActive: true, ...nameFilter}).select('_id').lean(),
+      subcategoryModel.find({isActive: true, ...nameFilter}).select('_id').lean()
+    ])
+    const categoryIds = matchingCategories.map((category) => category._id)
+    const subcategoryIds = matchingSubcategories.map((subcategory) => subcategory._id)
+    if (keywordCondition && (categoryIds.length || subcategoryIds.length)) {
+      keywordCondition.$or.push(
+          ...(categoryIds.length ? [{categoryId: {$in: categoryIds}}] : []),
+          ...(subcategoryIds.length ? [{subcategoryId: {$in: subcategoryIds}}] : [])
+      )
+    }
+  }
+
+  if (keywordCondition) conditions.push(keywordCondition)
   const priceCondition = buildPriceCondition(filters)
   if (priceCondition) conditions.push(priceCondition)
   if (filters.size) {
@@ -224,11 +267,20 @@ const findProducts = async (args) => {
   }
 
   const sort = filters.latest ? { date: -1 } : { bestseller: -1, date: -1 }
+  const [activeCategories, activeSubcategories] = await Promise.all([
+    categoryModel.find({isActive: true}).select('_id').lean(),
+    subcategoryModel.find({isActive: true}).select('_id').lean()
+  ])
+  conditions.push({categoryId: {$in: activeCategories.map((category) => category._id)}})
+  conditions.push({subcategoryId: {$in: activeSubcategories.map((subcategory) => subcategory._id)}})
+
   const products = await productModel
     .find(conditions.length ? { $and: conditions } : {})
+    .populate({path: 'categoryId', select: 'name slug isActive'})
+    .populate({path: 'subcategoryId', select: 'name slug isActive'})
     .sort(sort)
     .limit(4)
-    .select('name description price image category subCategory sizes')
+    .select('name description price image categoryId subcategoryId sizes')
     .lean()
 
   return products.map((product) => ({
@@ -237,8 +289,8 @@ const findProducts = async (args) => {
     description: product.description,
     price: product.price,
     image: product.image?.[0] ? [product.image[0]] : [],
-    category: product.category,
-    subCategory: product.subCategory,
+    category: product.categoryId?.name,
+    subCategory: product.subcategoryId?.name,
     sizes: product.sizes,
   }))
 }
@@ -270,7 +322,7 @@ const chatWithAssistant = async (req, res) => {
   const audienceCategory = inferAudienceCategory(message)
   const explicitPriceFilters = inferPriceFilters(message)
   const systemPrompt = [
-    'You are a concise shopping assistant for an online clothing store.',
+    'You are a concise shopping assistant for an online marketplace.',
     'Use search_products for shopping requests, including casual or misspelled product names and requests such as what to wear.',
     'Interpret abbreviations, spelling variants, singular/plural forms, and common synonyms as catalog search terms.',
     'Put 1 to 5 short, relevant, interchangeable search terms in keywords; the terms are alternatives, not requirements that must all match.',

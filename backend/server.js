@@ -8,6 +8,7 @@ import productRouter from './routes/productRoute.js'
 import cartRouter from './routes/cartRoute.js'
 import orderRouter from './routes/orderRoute.js'
 import assistantRouter from './routes/assistantRoute.js'
+import categoryRouter from './routes/categoryRoute.js'
 import {startReviewUploadCleanup} from './services/reviewUploadCleanup.js'
 
 // App config
@@ -29,6 +30,8 @@ app.use(cors())
 app.use('/api/user',userRouter)
 
 app.use('/api/product',productRouter)
+
+app.use('/api/category',categoryRouter)
 
 app.use('/api/cart',cartRouter)
 

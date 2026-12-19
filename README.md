@@ -1,6 +1,6 @@
 # Fitra E-commerce
 
-Fitra is a clothing e-commerce application with a customer storefront, an administration panel, an Express API, MongoDB persistence, and product images stored in Cloudinary. Customers can browse apparel, keep a size-aware cart, place orders, and pay by cash on delivery, Stripe, or Razorpay. A Groq-powered shopping assistant searches the live product catalog.
+Fitra is an e-commerce application with a customer storefront, an administration panel, an Express API, MongoDB persistence, and product images stored in Cloudinary. Customers can browse products by category and subcategory, keep a cart with optional size selections, place orders, and pay by cash on delivery, Stripe, or Razorpay. A Groq-powered shopping assistant searches the live product catalog.
 
 This document describes the implementation currently in this repository.
 
@@ -62,7 +62,7 @@ admin/src/
 
 - Home page with a hero carousel, latest arrivals, best sellers, policy information, and newsletter UI.
 - Product collection with search, category and subcategory filters, and price sorting.
-- Product detail view with image selection, available sizes, related products, descriptions, and customer reviews.
+- Product detail view with category breadcrumbs, image selection, optional sizes, related products, descriptions, and customer reviews.
 - Customer reviews can include up to three verified JPG, PNG, or WebP photos.
 - Size-specific cart quantities and order checkout.
 - Customer registration, sign-in, and order history.
@@ -71,8 +71,8 @@ admin/src/
 ### Admin panel
 
 - Admin sign-in using credentials configured on the backend.
-- Create products with up to four images, price, category, subcategory, sizes, and bestseller status.
-- View and remove products.
+- Create and edit products with up to four images, price, category, subcategory, optional sizes, and bestseller status.
+- Manage categories and subcategories, filter/search/sort products, and view or remove products.
 - View orders and update their fulfilment status.
 
 ### Shopping assistant
@@ -101,11 +101,31 @@ All API routes are mounted under `/api`. Customer and admin authenticated routes
 | `POST` | `/api/user/login` | Public | Sign in a customer |
 | `POST` | `/api/user/admin` | Public | Sign in an administrator |
 
+### Categories
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/api/category/list` | Public | List active categories |
+| `GET` | `/api/category/:categoryId/subcategories` | Public | List active subcategories for a category |
+| `GET` | `/api/category/admin-list` | Admin | List all categories and their subcategories, including inactive records |
+| `GET` | `/api/category/admin/:categoryId/subcategories` | Admin | List active and inactive subcategories for a category |
+| `POST` | `/api/category/add` | Admin | Create a category |
+| `POST` | `/api/category/update` | Admin | Update a category name or description |
+| `POST` | `/api/category/status` | Admin | Activate/deactivate a category without removing product assignments |
+| `POST` | `/api/category/subcategory/add` | Admin | Create a subcategory under an active category |
+| `POST` | `/api/category/subcategory/update` | Admin | Update a subcategory name |
+| `POST` | `/api/category/subcategory/status` | Admin | Activate/deactivate a subcategory without removing product assignments |
+
 ### Products
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| `GET` | `/api/product/list` | Public | List all products |
+| `GET` | `/api/product/list` | Public | List active products; optional `categoryId` and `subcategoryId` query filters |
+| `GET` | `/api/product/category/:categoryId` | Public | List active products in a category |
+| `GET` | `/api/product/category/:categoryId/subcategory/:subcategoryId` | Public | List active products in a subcategory |
+| `GET` | `/api/product/admin-list` | Admin | List all products, including products assigned to inactive taxonomy records |
+| `GET` | `/api/product/admin/:productId` | Admin | Load a product for editing |
+| `POST` | `/api/product/update/:productId` | Admin | Update product details and append images |
 | `POST` | `/api/product/single` | Public | Fetch one product by `productId` |
 | `POST` | `/api/product/review-upload-auth` | Customer | Get short-lived ImageKit upload credentials for one review photo |
 | `POST` | `/api/product/review-upload-complete` | Customer | Verify an ImageKit upload before it can be attached to a review |
@@ -145,7 +165,9 @@ All API routes are mounted under `/api`. Customer and admin authenticated routes
 ## Data model overview
 
 - **User:** name, unique email, bcrypt-hashed password, and cart data keyed by product ID and size.
-- **Product:** name, description, numeric price, Cloudinary image URLs, category, subcategory, sizes, bestseller flag, creation date, and customer reviews (reviewer, rating, comment, date, and optional ImageKit photo URLs/file IDs).
+- **Product:** name, description, numeric price, Cloudinary image URLs, category and subcategory ObjectId references, optional sizes, bestseller flag, creation date, and customer reviews (reviewer, rating, comment, date, and optional ImageKit photo URLs/file IDs).
+- **Category:** unique name/slug, optional description/image, active status, and timestamps.
+- **Subcategory:** unique name/slug within its parent category, active status, and timestamps.
 - **Order:** user ID, purchased item snapshots, amount, delivery address, fulfilment status, payment method/state, payment provider IDs, and date.
 
 Order fulfilment status defaults to `Order Placed`; the admin panel can set it to `Packing`, `Shipped`, `Out for Delivery`, or `Delivered`.
@@ -184,6 +206,17 @@ GROQ_MODEL=openai/gpt-oss-20b
 ```
 
 Do not commit real credentials. The backend loads `backend/.env` relative to the backend source directory, regardless of the shell's working directory. MongoDB connects to the `e-commerce` database.
+
+### Seed categories and migrate existing products
+
+After configuring `backend/.env`, run the idempotent category seed/migration once for the target database:
+
+```bash
+cd backend
+npm run seed:categories
+```
+
+This inserts the initial 10 categories and their subcategories without duplicating existing entries. It also migrates legacy products from string `category`/`subCategory` values to `categoryId`/`subcategoryId` references, preserving existing product records and mapping Men/Women/Kids into Fashion and Clothing. Back up the database before running it against production. The application does not run this migration automatically.
 
 ### ImageKit review photos
 

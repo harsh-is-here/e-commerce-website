@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ShopContext } from '../context/ShopContext';
 import { assets } from '../assets/assets';
 import RelatedProducts from '../components/RelatedProducts';
@@ -272,6 +272,30 @@ const Product = () => {
   
   return productData?(
     <div className='border-t-2 pt-10 transition-opacity ease-in duration-500 opacity-100 '>
+      <nav aria-label='Breadcrumb' className='mb-6 flex flex-wrap items-center gap-2 text-sm text-gray-500'>
+        <Link to='/' className='hover:text-black'>Home</Link>
+        {productData.categoryId && (
+          <>
+            <span aria-hidden='true'>/</span>
+            <Link to={`/collection?categoryId=${encodeURIComponent(productData.categoryId._id)}`} className='hover:text-black'>
+              {productData.categoryId.name}
+            </Link>
+          </>
+        )}
+        {productData.subcategoryId && (
+          <>
+            <span aria-hidden='true'>/</span>
+            <Link
+              to={`/collection?categoryId=${encodeURIComponent(productData.categoryId?._id)}&subcategoryId=${encodeURIComponent(productData.subcategoryId._id)}`}
+              className='hover:text-black'
+            >
+              {productData.subcategoryId.name}
+            </Link>
+          </>
+        )}
+        <span aria-hidden='true'>/</span>
+        <span className='text-gray-800'>{productData.name}</span>
+      </nav>
       {/* Product Data */}
       <div className='flex gap-12 sm:gap-12 flex-col sm:flex-row'>
         
@@ -532,7 +556,11 @@ const Product = () => {
       </div>
 
       {/* ---------display related products------------- */}
-       <RelatedProducts category={productData.category} subCategory={productData.subCategory}/>
+       <RelatedProducts
+         categoryId={productData.categoryId?._id}
+         subcategoryId={productData.subcategoryId?._id}
+         productId={productData._id}
+       />
 
       {reviewImageViewer && (
         <div

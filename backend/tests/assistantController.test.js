@@ -44,7 +44,7 @@ test('matches T-shirt spelling and plural variants', () => {
 test('treats search keywords as alternatives', () => {
   const condition = buildKeywordCondition(['cotton', 'tshirts'])
 
-  assert.equal(condition.$or.length, 8)
+  assert.equal(condition.$or.length, 4)
   assert.equal(condition.$and, undefined)
   assert.equal(
     condition.$or.some((fieldCondition) => fieldCondition.name?.test('T-Shirt')),

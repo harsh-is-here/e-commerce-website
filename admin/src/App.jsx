@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import Add from './pages/add'
 import List from './pages/list'
 import Orders from './pages/orders'
+import Categories from './pages/categories'
 import Login from './components/Login'
 import { ToastContainer} from 'react-toastify';
 
@@ -35,7 +36,9 @@ const App = () => {
           <div className='w-[70%] mx-auto ml-[max(5vw,25px)] my-8 text-gray-600 text-base'>
             <Routes>
               <Route path='/add' element={<Add token={token} />}/>
+              <Route path='/edit/:productId' element={<Add token={token} />}/>
               <Route path='/list' element={<List token={token} />}/>
+              <Route path='/categories' element={<Categories token={token} />}/>
               <Route path='/orders' element={<Orders token={token} />}/>
             </Routes>
 

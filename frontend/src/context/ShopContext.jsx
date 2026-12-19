@@ -15,6 +15,7 @@ const ShopContextProvider = (props) => {
   const [showSearch,setShowSearch] = useState(false);
   const [cartItems,setCartItems] = useState({});
   const [products,setProducts] = useState([]);
+  const [productsLoading,setProductsLoading] = useState(true);
   const [token,setToken] = useState('');
   const navigate = useNavigate();
 
@@ -134,6 +135,7 @@ const ShopContextProvider = (props) => {
 
   const getProductsData = async () =>{
 
+    setProductsLoading(true)
     try {
 
       const response = await axios.get(backendUrl + '/api/product/list')
@@ -151,6 +153,8 @@ const ShopContextProvider = (props) => {
       toast.error(error.message)
       
       
+    } finally {
+      setProductsLoading(false)
     }
 
   }
@@ -193,7 +197,7 @@ const ShopContextProvider = (props) => {
 
 
   const value ={
-    products , setProducts, currency , delivery_fee,
+    products , setProducts, productsLoading, currency , delivery_fee,
     search , setSearch, showSearch,setShowSearch,
     cartItems,setCartItems,addToCart,getCartCount,updateQuantity,
     getCartAmount,navigate,backendUrl,token,setToken

@@ -1,31 +1,18 @@
-import React, { useContext, useEffect, useState } from 'react'
+import { useContext } from 'react'
 import { ShopContext } from '../context/ShopContext'
 import Title from './Title'
 import ProductItem from './ProductItem'
 
-const RelatedProducts = ({category,subCategory}) => {
+const getReferenceId = (reference) => String(reference?._id || reference || '')
+
+const RelatedProducts = ({categoryId,subcategoryId,productId}) => {
   const {products} = useContext(ShopContext);
-  const [related,setRelated] = useState([]);
+  const related = products
+    .filter((item) => getReferenceId(item.categoryId) === categoryId)
+    .filter((item) => !subcategoryId || getReferenceId(item.subcategoryId) === subcategoryId)
+    .filter((item) => item._id !== productId)
+    .slice(0, 5)
 
-  useEffect(()=>{
-
-    if(products.length > 0){
-      let productsCopy = products.slice();
-
-      productsCopy = productsCopy.filter((item)=>category === item.category);
-
-      if (subCategory) {
-        productsCopy = productsCopy.filter((item)=> subCategory === item.subCategory);
-      }
-
-      setRelated(productsCopy.slice(0,5))
-      
-
-
-
-    }
-
-  },[products, category, subCategory])
   return (
     <div className='my-24'>
       <div className='text-center text-3xl py-2'>

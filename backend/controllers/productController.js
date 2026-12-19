@@ -1,144 +1,234 @@
 import {v2 as cloudinary} from "cloudinary";
+import mongoose from 'mongoose'
 import productModel from "../models/product_model.js";
+import categoryModel from '../models/categoryModel.js'
+import subcategoryModel from '../models/subcategoryModel.js'
 import userModel from "../models/user_model.js";
 import reviewUploadModel from "../models/reviewUploadModel.js";
 import {MAX_REVIEW_IMAGES} from "../utils/reviewImageValidation.js";
 
-// function for add product
-
-const addProduct = async (req,res) =>{
-
+const parseSizes = (sizes) => {
+  let parsedSizes = []
   try {
+    if (sizes) parsedSizes = Array.isArray(sizes) ? sizes : JSON.parse(sizes)
+  } catch {
+    return {error: 'Product sizes must be a valid list'}
+  }
+  if (!Array.isArray(parsedSizes) || parsedSizes.some((size) => typeof size !== 'string')) {
+    return {error: 'Product sizes must be a valid list'}
+  }
+  return {sizes: parsedSizes}
+}
 
-    const {name,description,price,category,subCategory,sizes,bestseller} = req.body
+const validateCategorySelection = async (categoryId, subcategoryId, existingProduct = null) => {
+  if (!mongoose.Types.ObjectId.isValid(categoryId) || !mongoose.Types.ObjectId.isValid(subcategoryId)) {
+    return {error: 'Select a valid category and subcategory'}
+  }
 
-    const normalizedCategory = typeof category === 'string' ? category.trim() : ''
-    if (!normalizedCategory) {
-      return res.status(400).json({success: false, message: 'Product category is required'})
-    }
+  const [category, subcategory] = await Promise.all([
+    categoryModel.findById(categoryId),
+    subcategoryModel.findById(subcategoryId)
+  ])
+  if (!category || !subcategory) {
+    return {error: 'The selected category or subcategory does not exist'}
+  }
+  if (String(subcategory.categoryId) !== String(category._id)) {
+    return {error: 'The selected subcategory does not belong to this category'}
+  }
 
-    let parsedSizes = []
-    try {
-      if (sizes) {
-        parsedSizes = Array.isArray(sizes) ? sizes : JSON.parse(sizes)
-      }
-    } catch {
-      return res.status(400).json({success: false, message: 'Product sizes must be a valid list'})
-    }
-    if (!Array.isArray(parsedSizes) || parsedSizes.some((size) => typeof size !== 'string')) {
-      return res.status(400).json({success: false, message: 'Product sizes must be a valid list'})
-    }
+  const sameSelection = existingProduct
+    && String(existingProduct.categoryId) === String(category._id)
+    && String(existingProduct.subcategoryId) === String(subcategory._id)
+  if ((!category.isActive || !subcategory.isActive) && !sameSelection) {
+    return {error: 'Select an active category and subcategory'}
+  }
 
-    const image1 = req.files.image1 && req.files.image1[0]
-    const image2 = req.files.image2 && req.files.image2[0]
-    const image3 = req.files.image3 && req.files.image3[0]
-    const image4 = req.files.image4 && req.files.image4[0]
+  return {category, subcategory}
+}
 
-    const images = [image1,image2,image3,image4].filter((item)=> item!== undefined)
+const productPopulate = (query) => query
+  .populate({path: 'categoryId', select: 'name slug isActive'})
+  .populate({path: 'subcategoryId', select: 'name slug categoryId isActive'})
 
-    let imagesUrl = await Promise.all(
-      images.map(async (item) => {
-        let result = await cloudinary.uploader.upload(item.path,{resource_type:'image'});
-        return result.secure_url
-      })
+const getUploadedImageUrls = async (files = {}) => {
+  const images = ['image1', 'image2', 'image3', 'image4']
+    .map((key) => files[key]?.[0])
+    .filter(Boolean)
+  return Promise.all(images.map(async (item) => {
+    const result = await cloudinary.uploader.upload(item.path, {resource_type: 'image'})
+    return result.secure_url
+  }))
+}
 
-    )
+const addProduct = async (req, res) => {
+  try {
+    const {name, description, price, categoryId, subcategoryId, sizes, bestseller} = req.body
+    const selection = await validateCategorySelection(categoryId, subcategoryId)
+    if (selection.error) return res.status(400).json({success: false, message: selection.error})
 
-    const productData = {
+    const parsedSizes = parseSizes(sizes)
+    if (parsedSizes.error) return res.status(400).json({success: false, message: parsedSizes.error})
+
+    const imageUrls = await getUploadedImageUrls(req.files)
+    const product = new productModel({
       name,
       description,
-      category: normalizedCategory,
+      categoryId: selection.category._id,
+      subcategoryId: selection.subcategory._id,
       price: Number(price),
-      subCategory: typeof subCategory === 'string' ? subCategory.trim() : '',
-      bestseller: bestseller==="true"?true:false,
-      sizes: parsedSizes,
-      image : imagesUrl,
+      bestseller: bestseller === "true",
+      sizes: parsedSizes.sizes,
+      image: imageUrls,
       date: Date.now()
+    })
+    await product.save()
+    return res.status(201).json({success: true, message: 'Product Added'})
+  } catch (error) {
+    console.error('Could not add product:', error)
+    return res.status(500).json({success: false, message: error.message})
+  }
+}
 
+const updateProduct = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.productId)) {
+      return res.status(400).json({success: false, message: 'A valid product ID is required'})
     }
+    const product = await productModel.findById(req.params.productId)
+    if (!product) return res.status(404).json({success: false, message: 'Product not found'})
 
-    console.log(productData);
+    const {name, description, price, categoryId, subcategoryId, sizes, bestseller} = req.body
+    const selection = await validateCategorySelection(categoryId, subcategoryId, product)
+    if (selection.error) return res.status(400).json({success: false, message: selection.error})
 
-    const product = new productModel(productData);
+    const parsedSizes = parseSizes(sizes)
+    if (parsedSizes.error) return res.status(400).json({success: false, message: parsedSizes.error})
 
+    const newImageCount = Object.values(req.files || {}).reduce((count, images) => count + images.length, 0)
+    if (product.image.length + newImageCount > 4) {
+      return res.status(400).json({success: false, message: 'A product can have up to 4 images'})
+    }
+    const newImages = await getUploadedImageUrls(req.files)
+
+    product.name = name
+    product.description = description
+    product.price = Number(price)
+    product.categoryId = selection.category._id
+    product.subcategoryId = selection.subcategory._id
+    product.sizes = parsedSizes.sizes
+    product.bestseller = bestseller === 'true'
+    product.image = [...product.image, ...newImages]
     await product.save()
 
-    
-    
-
-    res.json({success : true, message: "Product Added"})
-    
-    
-
-
-    
+    return res.json({success: true, message: 'Product Updated'})
   } catch (error) {
-    console.log(error);
-    
-
-    res.json({success:false,message:error.message})
-    
+    console.error('Could not update product:', error)
+    return res.status(500).json({success: false, message: error.message})
   }
-
-
-
 }
 
-//function for list product 
-
-const listProducts = async (req,res) =>{
-
-  try {
-
-    const products = await productModel.find({});
-    res.json({success:true,products})
-    
-  } catch (error) {
-    console.log(error);
-    res.json({success : false, message: error.message})
-    
-    
+const validateProductFilters = (query) => {
+  const {categoryId, subcategoryId} = query
+  if (categoryId && !mongoose.Types.ObjectId.isValid(categoryId)) {
+    return 'A valid category ID is required'
   }
-  
+  if (subcategoryId && !mongoose.Types.ObjectId.isValid(subcategoryId)) {
+    return 'A valid subcategory ID is required'
+  }
+  return null
 }
 
-//function for removing  product
+const listProducts = async (req, res, includeInactive = false) => {
+  const filterError = validateProductFilters(req.query)
+  if (filterError) return res.status(400).json({success: false, message: filterError})
 
-const removeProduct = async (req,res) =>{
+  if (req.query.categoryId && req.query.subcategoryId) {
+    try {
+      const subcategory = await subcategoryModel.findById(req.query.subcategoryId).select('categoryId')
+      if (!subcategory || String(subcategory.categoryId) !== String(req.query.categoryId)) {
+        return res.status(400).json({success: false, message: 'The subcategory does not belong to this category'})
+      }
+    } catch (error) {
+      console.error('Could not validate product category filters:', error)
+      return res.status(500).json({success: false, message: 'Could not validate product filters'})
+    }
+  }
+
+  const filter = {}
+  if (req.query.categoryId) filter.categoryId = req.query.categoryId
+  if (req.query.subcategoryId) filter.subcategoryId = req.query.subcategoryId
 
   try {
-
-    await productModel.findByIdAndDelete(req.body.id)
-
-    res.json({success:true , message:"Product Removed"})
-    
+    const products = await productPopulate(productModel.find(filter).sort({date: -1})).lean()
+    const visibleProducts = includeInactive
+      ? products
+      : products.filter((product) => product.categoryId?.isActive && product.subcategoryId?.isActive)
+    return res.json({success: true, products: visibleProducts})
   } catch (error) {
-    console.log(error);
-    res.json({success : false, message: error.message})
-    
+    console.error('Could not list products:', error)
+    return res.status(500).json({success: false, message: 'Could not load products'})
   }
-  
 }
 
-//funtion for single product info
+const listAdminProducts = (req, res) => listProducts(req, res, true)
 
-const singleProduct = async (req,res) =>{
+const productsByCategory = (req, res) => {
+  return listProducts({...req, query: {...req.query, categoryId: req.params.categoryId}}, res)
+}
+
+const productsBySubcategory = (req, res) => {
+  return listProducts({
+    ...req,
+    query: {
+      ...req.query,
+      categoryId: req.params.categoryId,
+      subcategoryId: req.params.subcategoryId
+    }
+  }, res)
+}
+
+const removeProduct = async (req, res) => {
+  try {
+    const product = await productModel.findByIdAndDelete(req.body.id)
+    if (!product) return res.status(404).json({success: false, message: 'Product not found'})
+    return res.json({success: true, message: 'Product Removed'})
+  } catch (error) {
+    console.error('Could not remove product:', error)
+    return res.status(500).json({success: false, message: error.message})
+  }
+}
+
+const singleProduct = async (req, res) => {
+  const {productId} = req.body
+  if (!mongoose.Types.ObjectId.isValid(productId)) {
+    return res.status(400).json({success: false, message: 'A valid product ID is required'})
+  }
 
   try {
-
-    const {productId} = req.body
-    const product = await productModel.findById(productId)
-    res.json({success: true, product})
-    
+    const product = await productPopulate(productModel.findOne({_id: productId})).lean()
+    if (!product || !product.categoryId?.isActive || !product.subcategoryId?.isActive) {
+      return res.status(404).json({success: false, message: 'Product not found'})
+    }
+    return res.json({success: true, product})
   } catch (error) {
-    console.log(error);
-    res.json({sucess:false , message:error.message})
-    
-
-
-    
+    console.error('Could not load product:', error)
+    return res.status(500).json({success: false, message: 'Could not load product'})
   }
-  
+}
+
+const adminSingleProduct = async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.productId)) {
+    return res.status(400).json({success: false, message: 'A valid product ID is required'})
+  }
+
+  try {
+    const product = await productPopulate(productModel.findById(req.params.productId)).lean()
+    if (!product) return res.status(404).json({success: false, message: 'Product not found'})
+    return res.json({success: true, product})
+  } catch (error) {
+    console.error('Could not load product for editing:', error)
+    return res.status(500).json({success: false, message: 'Could not load product'})
+  }
 }
 
 const addReview = async (req,res) => {
@@ -249,4 +339,16 @@ const addReview = async (req,res) => {
   }
 }
 
-export  {addProduct,listProducts,removeProduct,singleProduct,addReview}
+export {
+  addProduct,
+  addReview,
+  adminSingleProduct,
+  listAdminProducts,
+  listProducts,
+  productsByCategory,
+  productsBySubcategory,
+  removeProduct,
+  singleProduct,
+  updateProduct,
+  validateCategorySelection
+}
