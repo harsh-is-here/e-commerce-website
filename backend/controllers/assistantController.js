@@ -283,6 +283,7 @@ const chatWithAssistant = async (req, res) => {
     'Only recommend products returned by the search_products tool.',
     'Treat mentions of women, men, or kids as the shopper’s intended catalog category.',
     'Never invent product details, prices, sizes, or stock availability.',
+    'suggest product by their specific name from the given request.'
   ].join('\n')
 
   try {

@@ -33,3 +33,99 @@ select:focus,input:focus,textarea:focus{
   background-color : #ffebf5;
   border-color: #C586A5;
 }
+
+.admin-button{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.admin-button:hover{
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgb(31 41 55 / 14%);
+}
+
+.admin-button:active{
+  transform: translateY(0) scale(0.97);
+}
+
+.admin-button:focus-visible{
+  outline: 3px solid rgb(197 134 165 / 45%);
+  outline-offset: 3px;
+}
+
+.admin-button-primary{
+  background: linear-gradient(135deg, #c586a5, #a75f84);
+  color: #fff;
+}
+
+.admin-button-primary:hover{
+  background: linear-gradient(135deg, #b97899, #914d71);
+}
+
+.admin-button-secondary{
+  background-color: #374151;
+  color: #fff;
+}
+
+.admin-button-secondary:hover{
+  background-color: #1f2937;
+}
+
+.admin-button-danger{
+  background-color: #fff1f2;
+  border-color: #ffe4e6;
+  color: #be123c;
+}
+
+.admin-button-danger:hover{
+  background-color: #e11d48;
+  border-color: #e11d48;
+  color: #fff;
+}
+
+.admin-watermark{
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(120px, 1fr));
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.admin-watermark span{
+  display: grid;
+  place-items: center;
+  color: #6b7280;
+  font-size: clamp(1.25rem, 3vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  opacity: 0.07;
+  transform: rotate(-24deg);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .admin-button{
+    transition: none;
+  }
+
+  .admin-button:hover,
+  .admin-button:active{
+    transform: none;
+  }
+}
+
+@media (max-width: 640px){
+  .admin-watermark{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(6, minmax(100px, 1fr));
+  }
+}

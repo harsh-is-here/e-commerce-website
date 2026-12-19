@@ -168,7 +168,7 @@ const add = ({token}) => {
 
       </div>
 
-      <button type="submit" className='w-28 py-3 mt-4 bg-black text-white'>ADD</button>
+      <button type="submit" className='admin-button admin-button-primary mt-4 w-28 rounded-lg py-3'>ADD</button>
 
 
       

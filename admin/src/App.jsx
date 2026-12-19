@@ -49,6 +49,10 @@ const App = () => {
 
       </>
     }
+
+      <div className='admin-watermark' aria-hidden='true'>
+        {Array.from({ length: 12 }, (_, index) => <span key={index}>Admin</span>)}
+      </div>
       
     </div>
   )
