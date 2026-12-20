@@ -15,6 +15,12 @@ import {startReviewUploadCleanup} from './services/reviewUploadCleanup.js'
 
 const app = express()
 const port = process.env.PORT || 4000
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+  .map((origin) => new URL(origin).origin)
+
 connectDB()
   .then(startReviewUploadCleanup)
   .catch((error) => console.error('Database connection failed:', error))
@@ -23,7 +29,11 @@ connectCloudinary()
 // middlewares
 
 app.use(express.json())
-app.use(cors())
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !origin || allowedOrigins.includes(origin))
+  }
+}))
 
 //api endpoints
 

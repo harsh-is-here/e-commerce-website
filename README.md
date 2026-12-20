@@ -81,6 +81,8 @@ The assistant sends a customer message to `POST /api/assistant/chat`. The backen
 
 The API key is server-side (`GROQ_API_KEY`). `GROQ_MODEL` is optional and defaults to `openai/gpt-oss-20b`.
 
+Set `CORS_ORIGINS` to a comma-separated list of the exact origins allowed to call the API. For Render, use the deployed storefront and admin URLs (for example, `https://store.example.com,https://admin.example.com`); do not include paths. `FRONTEND_URL` is also used for Stripe return links.
+
 ### Orders and payments
 
 - **Cash on delivery:** creates an unpaid order and clears the customer's cart.
@@ -196,6 +198,7 @@ ADMIN_PASSWORD=<admin-password>
 
 STRIPE_SECRET_KEY=<stripe-secret-key>
 FRONTEND_URL=http://localhost:5173
+CORS_ORIGINS=http://localhost:5173,http://localhost:5174
 
 RAZORPAY_KEY_ID=rzp_test_<key-id>
 RAZORPAY_KEY_SECRET=<razorpay-key-secret>
@@ -279,7 +282,7 @@ Vite prints the local URLs for the two frontends. The API defaults to port `4000
 
 - Frontend and admin Vite builds are separate; there is no combined root command.
 - Customer and admin tokens are stored in browser `localStorage` and sent in the `token` header.
-- The backend currently enables CORS without an origin allowlist; configure allowed origins before public deployment.
+- The backend allows browser origins listed in `CORS_ORIGINS`; configure the deployed storefront and admin origins before public deployment.
 - Checkout totals and item data are assembled by the storefront and submitted to the API. Before production use, the backend should recompute totals from trusted product records and validate stock/quantity.
 - The newsletter section is present in the storefront; no newsletter API or subscription persistence is currently implemented.
 - Payment configuration depends on valid provider credentials and matching test/live credentials. Restart the backend after changing `backend/.env`.
