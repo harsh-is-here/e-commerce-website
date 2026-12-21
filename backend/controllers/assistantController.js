@@ -28,6 +28,11 @@ const searchProductsTool = {
           type: 'boolean',
           description: 'Whether the maximum price must be strictly lower.',
         },
+        priceOrder: {
+          type: 'string',
+          enum: ['lowest', 'highest'],
+          description: 'Sort matching products by lowest or highest price when the customer asks for a superlative.',
+        },
         size: { type: 'string', description: 'Requested size, if specified.' },
         latest: { type: 'boolean', description: 'Whether the customer asked for new or latest arrivals.' },
       },
@@ -64,6 +69,15 @@ const nonProductSearchTerms = new Set([
   'then',
   'minimum',
   'maximum',
+  'cheapest',
+  'cheaper',
+  'priciest',
+  'costliest',
+  'lowest',
+  'highest',
+  'least',
+  'most',
+  'affordable',
   'between',
   'from',
 ])
@@ -158,6 +172,16 @@ const inferPriceFilters = (message) => {
   return null
 }
 
+const inferPriceOrder = (message) => {
+  if (/\b(?:most\s+expensive|highest[-\s]+priced|highest\s+price|priciest|costliest)\b/i.test(message)) {
+    return 'highest'
+  }
+  if (/\b(?:cheapest|lowest[-\s]+priced|lowest\s+price|least\s+expensive|most\s+affordable)\b/i.test(message)) {
+    return 'lowest'
+  }
+  return null
+}
+
 const sanitizeSearchArguments = (args = {}) => {
   const keywords = Array.isArray(args.keywords)
     ? args.keywords
@@ -192,6 +216,7 @@ const sanitizeSearchArguments = (args = {}) => {
     minPriceExclusive: minPrice !== null && args.minPriceExclusive === true,
     maxPriceExclusive: maxPrice !== null && args.maxPriceExclusive === true,
     size: normalizeText(args.size),
+    priceOrder: ['lowest', 'highest'].includes(args.priceOrder) ? args.priceOrder : null,
     latest: args.latest === true,
   }
 }
@@ -205,6 +230,12 @@ const buildPriceCondition = (filters) => {
     price[filters.maxPriceExclusive ? '$lt' : '$lte'] = filters.maxPrice
   }
   return Object.keys(price).length ? { price } : null
+}
+
+const buildProductSort = (filters) => {
+  if (filters.priceOrder === 'lowest') return { price: 1, _id: 1 }
+  if (filters.priceOrder === 'highest') return { price: -1, _id: 1 }
+  return filters.latest ? { date: -1 } : { bestseller: -1, date: -1 }
 }
 
 const findProducts = async (args) => {
@@ -266,7 +297,7 @@ const findProducts = async (args) => {
     conditions.push({ sizes: new RegExp(`^${escapeRegex(filters.size)}$`, 'i') })
   }
 
-  const sort = filters.latest ? { date: -1 } : { bestseller: -1, date: -1 }
+  const sort = buildProductSort(filters)
   const [activeCategories, activeSubcategories] = await Promise.all([
     categoryModel.find({isActive: true}).select('_id').lean(),
     subcategoryModel.find({isActive: true}).select('_id').lean()
@@ -279,7 +310,7 @@ const findProducts = async (args) => {
     .populate({path: 'categoryId', select: 'name slug isActive'})
     .populate({path: 'subcategoryId', select: 'name slug isActive'})
     .sort(sort)
-    .limit(4)
+    .limit(filters.priceOrder ? 1 : 4)
     .select('name description price image categoryId subcategoryId sizes')
     .lean()
 
@@ -321,6 +352,7 @@ const chatWithAssistant = async (req, res) => {
   const model = process.env.GROQ_MODEL || 'openai/gpt-oss-20b'
   const audienceCategory = inferAudienceCategory(message)
   const explicitPriceFilters = inferPriceFilters(message)
+  const explicitPriceOrder = inferPriceOrder(message)
   const systemPrompt = [
     'You are a concise shopping assistant for an online marketplace.',
     'Use search_products for shopping requests, including casual or misspelled product names and requests such as what to wear.',
@@ -330,6 +362,7 @@ const chatWithAssistant = async (req, res) => {
     'Extract price requests from natural language: more than, over, or above set minPrice; less than, under, or below set maxPrice; between or from-to set both.',
     'Preserve the exact price and strictness: use the exclusive flags for strict greater-than or less-than requests.',
     'Combine price limits with the requested product, category, subcategory, or size; do not treat a price limit as a search keyword.',
+    'For cheapest, lowest-priced, or most affordable requests, set priceOrder to lowest. For most expensive, highest-priced, or priciest requests, set priceOrder to highest. Return only the single lowest- or highest-priced matching product.',
     'Only set category, subcategory, size, or price filters when the customer states or clearly implies them.',
     'For greetings and general conversation, reply naturally without calling a tool.',
     'Only recommend products returned by the search_products tool.',
@@ -355,10 +388,11 @@ const chatWithAssistant = async (req, res) => {
     )
 
     if (!functionCall) {
-      if (audienceCategory || explicitPriceFilters) {
+      if (audienceCategory || explicitPriceFilters || explicitPriceOrder) {
         const products = await findProducts({
           ...explicitPriceFilters,
           ...(audienceCategory ? { category: audienceCategory } : {}),
+          ...(explicitPriceOrder ? { priceOrder: explicitPriceOrder } : {}),
           keywords: [],
         })
         return res.json({
@@ -384,6 +418,7 @@ const chatWithAssistant = async (req, res) => {
       ...searchArguments,
       ...(audienceCategory ? { category: audienceCategory } : {}),
       ...(explicitPriceFilters || {}),
+      ...(explicitPriceOrder ? { priceOrder: explicitPriceOrder } : {}),
     }
     let matchedProducts = await findProducts(effectiveArguments)
     if (!matchedProducts.length && audienceCategory) {
@@ -418,10 +453,12 @@ const chatWithAssistant = async (req, res) => {
 export {
   buildKeywordCondition,
   buildPriceCondition,
+  buildProductSort,
   chatWithAssistant,
   createKeywordPattern,
   exactMatchPattern,
   inferAudienceCategory,
   inferPriceFilters,
+  inferPriceOrder,
   sanitizeSearchArguments,
 }

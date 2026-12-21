@@ -3,10 +3,12 @@ import test from 'node:test'
 import {
   buildKeywordCondition,
   buildPriceCondition,
+  buildProductSort,
   createKeywordPattern,
   exactMatchPattern,
   inferAudienceCategory,
   inferPriceFilters,
+  inferPriceOrder,
   sanitizeSearchArguments,
 } from '../controllers/assistantController.js'
 
@@ -24,6 +26,23 @@ test('infers men and kids categories', () => {
 
 test('does not infer a category when none is mentioned', () => {
   assert.equal(inferAudienceCategory('Show me something under $50'), null)
+})
+
+test('infers lowest and highest price requests', () => {
+  assert.equal(inferPriceOrder('I want the cheapest product you have'), 'lowest')
+  assert.equal(inferPriceOrder('Show me your most expensive product'), 'highest')
+  assert.equal(inferPriceOrder('Find a cotton shirt'), null)
+})
+
+test('sorts price superlatives by price with a stable tie-breaker', () => {
+  assert.deepEqual(buildProductSort(sanitizeSearchArguments({ priceOrder: 'lowest' })), {
+    price: 1,
+    _id: 1,
+  })
+  assert.deepEqual(buildProductSort(sanitizeSearchArguments({ priceOrder: 'highest' })), {
+    price: -1,
+    _id: 1,
+  })
 })
 
 test('matches Men exactly without including Women', () => {

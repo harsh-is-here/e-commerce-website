@@ -77,7 +77,7 @@ admin/src/
 
 ### Shopping assistant
 
-The assistant sends a customer message to `POST /api/assistant/chat`. The backend asks Groq to interpret product search intent and uses a `search_products` tool to query the real MongoDB catalog. It supports product keywords, audience/category, subcategory, size, price bounds and ranges, and latest-arrival sorting. Returned recommendations are limited to four products.
+The assistant sends a customer message to `POST /api/assistant/chat`. The backend asks Groq to interpret product search intent and uses a `search_products` tool to query the real MongoDB catalog. It supports product keywords, audience/category, subcategory, size, price bounds and ranges, latest-arrival sorting, and cheapest/most-expensive sorting. Ordinary searches return up to four recommendations; cheapest/most-expensive requests return the single lowest/highest-priced match.
 
 The API key is server-side (`GROQ_API_KEY`). `GROQ_MODEL` is optional and defaults to `openai/gpt-oss-20b`.
 
