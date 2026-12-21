@@ -15,6 +15,7 @@ import ShoppingAssistant from './components/ShoppingAssistant'
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Verify from './pages/Verify'
+import TrackOrder from './pages/TrackOrder'
 
 const App = () => {
   return (
@@ -32,6 +33,7 @@ const App = () => {
         <Route path='/login' element={<Login/>}/>
         <Route path='/place-order' element={<PlaceOrder/>}/>
         <Route path='/orders' element={<Orders/>}/>
+        <Route path='/track-order/:orderId' element={<TrackOrder/>}/>
         <Route path='/verify' element={<Verify/>}/>  
       </Routes>
       <Footer/>

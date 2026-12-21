@@ -65,7 +65,7 @@ admin/src/
 - Product detail view with category breadcrumbs, image selection, optional sizes, related products, descriptions, and customer reviews.
 - Customer reviews can include up to three verified JPG, PNG, or WebP photos.
 - Size-specific cart quantities and order checkout.
-- Customer registration, sign-in, and order history.
+- Customer registration, sign-in, order history, and per-order tracking timelines with delivery and payment details.
 - Floating shopping assistant for natural-language catalog searches.
 
 ### Admin panel
