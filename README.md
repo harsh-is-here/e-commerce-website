@@ -83,6 +83,8 @@ The API key is server-side (`GROQ_API_KEY`). `GROQ_MODEL` is optional and defaul
 
 Set `CORS_ORIGINS` to a comma-separated list of the exact origins allowed to call the API. For Render, use the deployed storefront and admin URLs (for example, `https://store.example.com,https://admin.example.com`); do not include paths. `FRONTEND_URL` is also used for Stripe return links.
 
+For the current Cloudflare deployments, set Render's `CORS_ORIGINS` to `https://e-commerce-frontend.harshmishrawork16.workers.dev,https://e-commerce-admin.harshmishrawork16.workers.dev`. The admin origin is required for admin API calls.
+
 ### Orders and payments
 
 - **Cash on delivery:** creates an unpaid order and clears the customer's cart.
@@ -234,6 +236,8 @@ Create both `frontend/.env` and `admin/.env`:
 ```dotenv
 VITE_BACKEND_URL=http://localhost:4000
 ```
+
+Production builds use the committed `.env.production` files to point to the Render API. Override `VITE_BACKEND_URL` in the frontend hosting build environment if the API URL changes.
 
 The Razorpay **Key ID** is sent to Checkout by the backend; the Key Secret remains server-side. The Razorpay script is included in `frontend/index.html`.
 
