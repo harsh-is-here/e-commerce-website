@@ -15,12 +15,13 @@ const getProfileData = (user) => ({
   name: user.name,
   email: user.email,
   profilePhotoUrl: user.profilePhotoUrl || '',
+  address: user.address || {},
   createdAt: user.createdAt
 })
 
 const getProfile = async (req,res) => {
   try {
-    const user = await userModel.findById(req.userId).select('name email profilePhotoUrl createdAt')
+    const user = await userModel.findById(req.userId).select('name email profilePhotoUrl address createdAt')
     if (!user) {
       return res.status(404).json({success: false, message: 'User not found'})
     }
@@ -52,7 +53,7 @@ const updateProfile = async (req,res) => {
     const user = await userModel.findByIdAndUpdate(
       req.userId,
       {name, email},
-      {new: true, runValidators: true, select: 'name email profilePhotoUrl createdAt'}
+      {new: true, runValidators: true, select: 'name email profilePhotoUrl address createdAt'}
     )
     if (!user) {
       return res.status(404).json({success: false, message: 'User not found'})
@@ -62,6 +63,57 @@ const updateProfile = async (req,res) => {
   } catch (error) {
     console.error('Could not update user profile:', error)
     return res.status(500).json({success: false, message: 'Could not update your profile'})
+  }
+}
+
+const updateAddress = async (req,res) => {
+  const addressFields = {
+    firstName: 80,
+    lastName: 80,
+    email: 254,
+    street: 200,
+    city: 100,
+    state: 100,
+    zipCode: 20,
+    country: 100,
+    phone: 32
+  }
+  const submittedAddress = req.body.address
+
+  if (!submittedAddress || typeof submittedAddress !== 'object' || Array.isArray(submittedAddress)) {
+    return res.status(400).json({success: false, message: 'Enter a valid delivery address'})
+  }
+
+  const address = Object.fromEntries(
+    Object.entries(addressFields).map(([field]) => [
+      field,
+      typeof submittedAddress[field] === 'string' ? submittedAddress[field].trim() : ''
+    ])
+  )
+
+  if (Object.entries(addressFields).some(([field, maxLength]) =>
+    !address[field] || address[field].length > maxLength
+  )) {
+    return res.status(400).json({success: false, message: 'Complete all address fields using valid lengths'})
+  }
+  if (!validator.isEmail(address.email)) {
+    return res.status(400).json({success: false, message: 'Enter a valid address email'})
+  }
+
+  try {
+    const user = await userModel.findByIdAndUpdate(
+      req.userId,
+      {address},
+      {new: true, runValidators: true, select: 'name email profilePhotoUrl address createdAt'}
+    )
+    if (!user) {
+      return res.status(404).json({success: false, message: 'User not found'})
+    }
+
+    return res.json({success: true, profile: getProfileData(user), message: 'Delivery address updated'})
+  } catch (error) {
+    console.error('Could not update delivery address:', error)
+    return res.status(500).json({success: false, message: 'Could not update your delivery address'})
   }
 }
 
@@ -234,4 +286,4 @@ const adminLogin = async (req,res) =>{
 
 }
 
-export { loginUser, registerUser, adminLogin, getProfile, updateProfile, updateProfilePhoto }
+export { loginUser, registerUser, adminLogin, getProfile, updateProfile, updateAddress, updateProfilePhoto }

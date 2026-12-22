@@ -6,6 +6,7 @@ import {
   adminLogin,
   getProfile,
   updateProfile,
+  updateAddress,
   updateProfilePhoto
 } from '../controllers/userController.js';
 import authUser from '../middleware/auth.js'
@@ -18,6 +19,7 @@ userRouter.post('/login',loginUser)
 userRouter.post('/admin',adminLogin)
 userRouter.get('/profile',authUser,getProfile)
 userRouter.put('/profile',authUser,updateProfile)
+userRouter.put('/profile/address',authUser,updateAddress)
 userRouter.post('/profile/photo',authUser,uploadProfilePhoto,updateProfilePhoto)
 
 export default userRouter

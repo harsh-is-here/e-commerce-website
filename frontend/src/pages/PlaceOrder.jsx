@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import Title from '../components/Title'
 import CartTotal from '../components/CartTotal'
 import { assets } from '../assets/assets'
@@ -9,7 +9,18 @@ import axios from 'axios'
 const PlaceOrder = () => {
 
   const [method,setMethod] = useState('cod');
-  const {navigate,backendUrl , token, cartItems , setCartItems , getCartAmount,delivery_fee, products } = useContext(ShopContext)
+  const {
+    navigate,
+    backendUrl,
+    token,
+    cartItems,
+    setCartItems,
+    getCartAmount,
+    delivery_fee,
+    products,
+    userProfile,
+    setUserProfile
+  } = useContext(ShopContext)
   const [formData,setFormData] = useState({
     firstName:'',
     lastName:'',
@@ -35,6 +46,55 @@ const PlaceOrder = () => {
 
 
   }
+
+  useEffect(() => {
+    let active = true
+    const fillAddress = (address = {}) => {
+      const savedFields = {
+        firstName: address.firstName || '',
+        lastName: address.lastName || '',
+        email: address.email || '',
+        street: address.street || '',
+        city: address.city || '',
+        state: address.state || '',
+        zipCode: address.zipCode || '',
+        country: address.country || '',
+        phone: address.phone || ''
+      }
+
+      if (!Object.values(savedFields).some(Boolean)) return
+      setFormData((current) => Object.values(current).some((value) => value.trim())
+        ? current
+        : savedFields
+      )
+    }
+
+    if (!token) return undefined
+    if (userProfile) {
+      fillAddress(userProfile.address)
+      return () => {
+        active = false
+      }
+    }
+
+    axios.get(`${backendUrl}/api/user/profile`, {headers: {token}})
+      .then((response) => {
+        if (!response.data.success) {
+          throw new Error(response.data.message || 'Could not load your saved delivery address.')
+        }
+        if (active) {
+          setUserProfile(response.data.profile)
+          fillAddress(response.data.profile.address)
+        }
+      })
+      .catch((error) => {
+        if (active) toast.error(error.response?.data?.message || error.message)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [backendUrl, setUserProfile, token, userProfile])
 
   const onSubmitHandler = async (event)=>{
     event.preventDefault()

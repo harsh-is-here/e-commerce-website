@@ -4,6 +4,39 @@ import { ShopContext } from '../context/ShopContext'
 
 const MAX_PROFILE_PHOTO_SIZE = 5 * 1024 * 1024
 const PROFILE_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const EMPTY_ADDRESS = {
+  firstName: '',
+  lastName: '',
+  email: '',
+  street: '',
+  city: '',
+  state: '',
+  zipCode: '',
+  country: '',
+  phone: ''
+}
+const ADDRESS_FIELDS = [
+  ['firstName', 'First name'],
+  ['lastName', 'Last name'],
+  ['email', 'Email address'],
+  ['phone', 'Phone'],
+  ['street', 'Street address'],
+  ['city', 'City'],
+  ['state', 'State / Province'],
+  ['zipCode', 'ZIP / Postal code'],
+  ['country', 'Country']
+]
+const ADDRESS_AUTOCOMPLETE = {
+  firstName: 'given-name',
+  lastName: 'family-name',
+  email: 'email',
+  phone: 'tel',
+  street: 'street-address',
+  city: 'address-level2',
+  state: 'address-level1',
+  zipCode: 'postal-code',
+  country: 'country-name'
+}
 
 const getInitials = (name = '') =>
   name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
@@ -27,14 +60,17 @@ const Profile = () => {
   const {backendUrl, token, navigate, currency, setUserProfile} = useContext(ShopContext)
   const [profile, setProfile] = useState(null)
   const [formData, setFormData] = useState({name: '', email: ''})
+  const [addressData, setAddressData] = useState(EMPTY_ADDRESS)
   const [orders, setOrders] = useState([])
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState('')
   const [profileLoading, setProfileLoading] = useState(true)
   const [ordersLoading, setOrdersLoading] = useState(true)
   const [profileError, setProfileError] = useState('')
+  const [addressError, setAddressError] = useState('')
   const [ordersError, setOrdersError] = useState('')
   const [isSavingProfile, setIsSavingProfile] = useState(false)
+  const [isSavingAddress, setIsSavingAddress] = useState(false)
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false)
   const photoInput = useRef(null)
 
@@ -55,6 +91,7 @@ const Profile = () => {
           setProfile(response.data.profile)
           setUserProfile(response.data.profile)
           setFormData({name: response.data.profile.name, email: response.data.profile.email})
+          setAddressData({...EMPTY_ADDRESS, ...response.data.profile.address})
         }
       })
       .catch((error) => {
@@ -121,6 +158,27 @@ const Profile = () => {
     setProfileError('')
     setPhoto(selectedPhoto)
     setPhotoPreview(URL.createObjectURL(selectedPhoto))
+  }
+
+  const onAddressSubmit = async (event) => {
+    event.preventDefault()
+    setIsSavingAddress(true)
+    setAddressError('')
+    try {
+      const response = await axios.put(
+        `${backendUrl}/api/user/profile/address`,
+        {address: addressData},
+        {headers: {token}}
+      )
+      if (!response.data.success) throw new Error(response.data.message || 'Could not update your delivery address.')
+      setProfile(response.data.profile)
+      setUserProfile(response.data.profile)
+      setAddressData({...EMPTY_ADDRESS, ...response.data.profile.address})
+    } catch (error) {
+      setAddressError(error.response?.data?.message || error.message || 'Could not update your delivery address.')
+    } finally {
+      setIsSavingAddress(false)
+    }
   }
 
   const onPhotoUpload = async () => {
@@ -341,6 +399,62 @@ const Profile = () => {
                 </button>
               </div>
             )}
+          </article>
+
+          <article className='rounded-2xl border border-gray-200 p-6'>
+            <div className='mb-5'>
+              <h2 className='text-lg font-medium text-gray-900'>Saved delivery address</h2>
+              <p className='mt-1 text-sm text-gray-500'>This address will be ready to use at checkout.</p>
+            </div>
+            {addressError && (
+              <p className='mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700' role='alert'>
+                {addressError}
+              </p>
+            )}
+            {latestOrder?.address && (
+              <button
+                type='button'
+                onClick={() => setAddressData({...EMPTY_ADDRESS, ...latestOrder.address})}
+                className='mb-4 text-xs font-medium text-gray-600 underline underline-offset-4 hover:text-black'
+              >
+                Use details from your latest order
+              </button>
+            )}
+            <form onSubmit={onAddressSubmit}>
+              <div className='grid grid-cols-2 gap-3'>
+                {ADDRESS_FIELDS.map(([field, label]) => (
+                  <label
+                    key={field}
+                    className={`text-xs text-gray-600 ${field === 'street' ? 'col-span-2' : ''}`}
+                  >
+                    {label}
+                    <input
+                      type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'}
+                      value={addressData[field]}
+                      onChange={(event) => setAddressData((current) => ({...current, [field]: event.target.value}))}
+                      required
+                      maxLength={
+                        field === 'firstName' || field === 'lastName' ? 80
+                          : field === 'street' ? 200
+                            : field === 'email' ? 254
+                              : field === 'phone' ? 32
+                                : field === 'zipCode' ? 20
+                                  : 100
+                      }
+                      autoComplete={ADDRESS_AUTOCOMPLETE[field]}
+                      className='mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-black'
+                    />
+                  </label>
+                ))}
+              </div>
+              <button
+                type='submit'
+                disabled={isSavingAddress}
+                className='mt-4 rounded-full bg-black px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60'
+              >
+                {isSavingAddress ? 'Saving...' : 'Save address'}
+              </button>
+            </form>
           </article>
 
           {latestOrder && (
