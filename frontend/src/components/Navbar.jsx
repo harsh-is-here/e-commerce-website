@@ -19,7 +19,7 @@ const mobileNavLinkClass = ({ isActive }) =>
 
 const Navbar = () => {
   const [visible,setVisible]=useState()
-  const {setShowSearch , getCartCount , navigate , token , setToken, setCartItems} =useContext(ShopContext);
+  const {setShowSearch , getCartCount , navigate , token , setToken, setCartItems, userProfile, setUserProfile} =useContext(ShopContext);
 
   const logout = () =>{
     navigate('/login')
@@ -27,6 +27,7 @@ const Navbar = () => {
     localStorage.removeItem('token')
     setToken('')
     setCartItems({})
+    setUserProfile(null)
     
 
   }
@@ -54,7 +55,12 @@ const Navbar = () => {
         <img onClick={()=>setShowSearch(true)} src={assets.search_icon} className='w-5 cursor-pointer' alt="" />
 
         <div className='group relative'>
-          <img onClick={()=> token ? null : navigate('/login')} className='w-5 cursor-pointer' src={assets.profile_icon} alt="" />
+          <img
+            onClick={()=> token ? null : navigate('/login')}
+            className={`cursor-pointer object-cover ${userProfile?.profilePhotoUrl ? 'h-6 w-6 rounded-full' : 'w-5'}`}
+            src={userProfile?.profilePhotoUrl || assets.profile_icon}
+            alt={userProfile?.profilePhotoUrl ? 'My profile' : 'Profile'}
+          />
           {/* ----------- Drop Down -------------- */}
           {token && 
           <div className='hidden group-hover:block absolute dropdown-menu right-0 pt-4'>

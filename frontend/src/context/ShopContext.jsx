@@ -17,6 +17,7 @@ const ShopContextProvider = (props) => {
   const [products,setProducts] = useState([]);
   const [productsLoading,setProductsLoading] = useState(true);
   const [token,setToken] = useState('');
+  const [userProfile,setUserProfile] = useState(null);
   const navigate = useNavigate();
 
   
@@ -191,8 +192,27 @@ const ShopContextProvider = (props) => {
 
   },[])
 
-  
+  useEffect(() => {
+    if (!token) return undefined
 
+    let active = true
+    axios.get(backendUrl + '/api/user/profile', {headers: {token}})
+      .then((response) => {
+        if (!response.data.success) {
+          throw new Error(response.data.message || 'Could not load your profile')
+        }
+        if (active) setUserProfile(response.data.profile)
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(error.response?.data?.message || error.message || 'Could not load your profile')
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  },[backendUrl,token])
 
 
 
@@ -200,7 +220,7 @@ const ShopContextProvider = (props) => {
     products , setProducts, productsLoading, currency , delivery_fee,
     search , setSearch, showSearch,setShowSearch,
     cartItems,setCartItems,addToCart,getCartCount,updateQuantity,
-    getCartAmount,navigate,backendUrl,token,setToken
+    getCartAmount,navigate,backendUrl,token,setToken,userProfile,setUserProfile
 
     
 

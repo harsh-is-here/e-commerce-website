@@ -24,7 +24,7 @@ const getDeliveryAddress = (address = {}) => [
 ].filter(Boolean)
 
 const Profile = () => {
-  const {backendUrl, token, navigate, currency} = useContext(ShopContext)
+  const {backendUrl, token, navigate, currency, setUserProfile} = useContext(ShopContext)
   const [profile, setProfile] = useState(null)
   const [formData, setFormData] = useState({name: '', email: ''})
   const [orders, setOrders] = useState([])
@@ -53,6 +53,7 @@ const Profile = () => {
         if (!response.data.success) throw new Error(response.data.message || 'Could not load your profile.')
         if (active) {
           setProfile(response.data.profile)
+          setUserProfile(response.data.profile)
           setFormData({name: response.data.profile.name, email: response.data.profile.email})
         }
       })
@@ -84,7 +85,7 @@ const Profile = () => {
     return () => {
       active = false
     }
-  }, [backendUrl, token])
+  }, [backendUrl, setUserProfile, token])
 
   const onProfileSubmit = async (event) => {
     event.preventDefault()
@@ -94,6 +95,7 @@ const Profile = () => {
       const response = await axios.put(`${backendUrl}/api/user/profile`, formData, {headers: {token}})
       if (!response.data.success) throw new Error(response.data.message || 'Could not update your profile.')
       setProfile(response.data.profile)
+      setUserProfile(response.data.profile)
       setFormData({name: response.data.profile.name, email: response.data.profile.email})
     } catch (error) {
       setProfileError(error.response?.data?.message || error.message || 'Could not update your profile.')
@@ -131,6 +133,7 @@ const Profile = () => {
       const response = await axios.post(`${backendUrl}/api/user/profile/photo`, formData, {headers: {token}})
       if (!response.data.success) throw new Error(response.data.message || 'Could not upload your profile photo.')
       setProfile(response.data.profile)
+      setUserProfile(response.data.profile)
       setPhoto(null)
       setPhotoPreview('')
     } catch (error) {
