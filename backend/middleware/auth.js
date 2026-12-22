@@ -13,8 +13,9 @@ const authUser = async (req,res,next)=>{
   try {
 
     const token_decode = jwt.verify(token , process.env.JWT_SECRET)
+    req.userId = token_decode.id
     req.body = req.body || {}
-    req.body.userId = token_decode.id
+    req.body.userId = req.userId
     next()
 
     

@@ -2,12 +2,110 @@ import userModel from "../models/user_model.js";
 import validator from "validator";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import {v2 as cloudinary} from "cloudinary";
 
 const createToken = (id) => {
 
   return jwt.sign({id},process.env.JWT_SECRET)
 
 }
+
+const getProfileData = (user) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  profilePhotoUrl: user.profilePhotoUrl || '',
+  createdAt: user.createdAt
+})
+
+const getProfile = async (req,res) => {
+  try {
+    const user = await userModel.findById(req.userId).select('name email profilePhotoUrl createdAt')
+    if (!user) {
+      return res.status(404).json({success: false, message: 'User not found'})
+    }
+
+    return res.json({success: true, profile: getProfileData(user)})
+  } catch (error) {
+    console.error('Could not load user profile:', error)
+    return res.status(500).json({success: false, message: 'Could not load your profile'})
+  }
+}
+
+const updateProfile = async (req,res) => {
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : ''
+  const email = typeof req.body.email === 'string' ? req.body.email.trim() : ''
+
+  if (!name || name.length > 80) {
+    return res.status(400).json({success: false, message: 'Name must be between 1 and 80 characters'})
+  }
+  if (!validator.isEmail(email)) {
+    return res.status(400).json({success: false, message: 'Please enter a valid email'})
+  }
+
+  try {
+    const emailOwner = await userModel.findOne({email, _id: {$ne: req.userId}}).select('_id')
+    if (emailOwner) {
+      return res.status(409).json({success: false, message: 'That email is already in use'})
+    }
+
+    const user = await userModel.findByIdAndUpdate(
+      req.userId,
+      {name, email},
+      {new: true, runValidators: true, select: 'name email profilePhotoUrl createdAt'}
+    )
+    if (!user) {
+      return res.status(404).json({success: false, message: 'User not found'})
+    }
+
+    return res.json({success: true, profile: getProfileData(user), message: 'Profile updated'})
+  } catch (error) {
+    console.error('Could not update user profile:', error)
+    return res.status(500).json({success: false, message: 'Could not update your profile'})
+  }
+}
+
+const updateProfilePhoto = async (req,res) => {
+  if (!req.file) {
+    return res.status(400).json({success: false, message: 'Choose a photo to upload'})
+  }
+
+  try {
+    const user = await userModel.findById(req.userId)
+    if (!user) {
+      return res.status(404).json({success: false, message: 'User not found'})
+    }
+
+    const result = await new Promise((resolve,reject) => {
+      const upload = cloudinary.uploader.upload_stream({
+        folder: 'customer-profiles',
+        public_id: `${user._id}/avatar`,
+        overwrite: true,
+        invalidate: true,
+        resource_type: 'image',
+        allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+        transformation: [{width: 512, height: 512, crop: 'fill', gravity: 'face'}]
+      }, (error, uploadedImage) => {
+        if (error) reject(error)
+        else resolve(uploadedImage)
+      })
+      upload.end(req.file.buffer)
+    })
+
+    user.profilePhotoUrl = result.secure_url
+    await user.save()
+
+    return res.json({
+      success: true,
+      profile: getProfileData(user),
+      message: 'Profile photo updated'
+    })
+  } catch (error) {
+    console.error('Could not update profile photo:', error)
+    return res.status(502).json({success: false, message: 'Could not upload your profile photo'})
+  }
+}
+
 //Route for user login
 const loginUser = async (req,res) => {
   try {
@@ -136,4 +234,4 @@ const adminLogin = async (req,res) =>{
 
 }
 
-export { loginUser, registerUser, adminLogin }
+export { loginUser, registerUser, adminLogin, getProfile, updateProfile, updateProfilePhoto }

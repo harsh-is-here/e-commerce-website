@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import jwt from 'jsonwebtoken'
 import test from 'node:test'
 import {createHmac} from 'node:crypto'
 import {addReview} from '../controllers/productController.js'
@@ -124,6 +125,26 @@ test('customer authentication middleware rejects requests without a token', asyn
 
   assert.equal(nextCalled, false)
   assert.equal(responseBody.success, false)
+})
+
+test('customer authentication keeps the verified user ID outside the multipart body', async () => {
+  const originalSecret = process.env.JWT_SECRET
+  process.env.JWT_SECRET = 'test-profile-secret'
+  try {
+    const userId = '507f1f77bcf86cd799439012'
+    const request = {
+      headers: {token: jwt.sign({id: userId}, process.env.JWT_SECRET)},
+      body: {}
+    }
+
+    await authUser(request, {json() {}}, () => {})
+
+    assert.equal(request.userId, userId)
+    assert.equal(request.body.userId, userId)
+  } finally {
+    if (originalSecret === undefined) delete process.env.JWT_SECRET
+    else process.env.JWT_SECRET = originalSecret
+  }
 })
 
 test('review submission without photos preserves the existing review flow', async (t) => {
